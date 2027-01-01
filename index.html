@@ -260,13 +260,31 @@ async function searchYouTube(){
   if(!data.items?.length){status.textContent='找不到搜尋結果，請換個關鍵字。';return}
   out.innerHTML=data.items.map(item=>{
    const id=item.id.videoId,sn=item.snippet;
-   return '<div class="word" style="align-items:center"><img src="'+esc(sn.thumbnails?.default?.url||'')+'" alt="" style="width:120px;max-width:35%;border-radius:8px"><span style="flex:1"><b>'+esc(sn.title)+'</b><br><small>'+esc(sn.channelTitle)+'</small><br><button class="primary" onclick="playYouTubeResult(\''+esc(id)+'\',\''+esc(sn.title).replace(/\\\\/g,'')+'\')">播放</button></span></div>';
+   return '<div class="word" style="align-items:center"><img src="'+esc(sn.thumbnails?.default?.url||'')+'" alt="" style="width:120px;max-width:35%;border-radius:8px"><span style="flex:1"><b>'+esc(sn.title)+'</b><br><small>'+esc(sn.channelTitle)+'</small><br><button class="primary" onclick="playYouTubeResult(\''+esc(id)+'\')">播放</button></span></div>';
   }).join('');
   status.textContent='找到 '+data.items.length+' 部影片，點選「播放」即可聆聽。';
  }catch(e){status.textContent='搜尋失敗：'+e.message}
  finally{btn.disabled=false}
 }
-function playYouTubeResult(id,title){
+function playYouTubeResult(id){
+  if(!/^[A-Za-z0-9_-]{11}$/.test(id)) return;
+  localStorage.setItem('myEnglishYouTubeId',id);
+  showYouTube(id);
+  document.getElementById('musicTitle').textContent='YouTube 音樂';
+  document.getElementById('musicStatus').textContent='已載入播放器，請按播放鍵。';
+}
+  if(!/^[A-Za-z0-9_-]{11}$/.test(id)) return;
+  localStorage.setItem('myEnglishYouTubeId',id);
+  showYouTube(id);
+  document.getElementById('musicTitle').textContent='YouTube 音樂';
+  document.getElementById('musicStatus').textContent='已載入播放器，請按播放鍵。';
+}
+  if(!/^[A-Za-z0-9_-]{11}$/.test(id)) return;
+  localStorage.setItem('myEnglishYouTubeId',id);
+  showYouTube(id);
+  document.getElementById('musicTitle').textContent='YouTube 音樂';
+  document.getElementById('musicStatus').textContent='已載入播放器，請按播放鍵。';
+}
  if(!/^[A-Za-z0-9_-]{11}$/.test(id))return;
  localStorage.setItem('myEnglishYouTubeId',id);showYouTube(id);
  document.getElementById('musicTitle').textContent=title||'YouTube 音樂';
