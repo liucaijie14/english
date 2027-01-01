@@ -79,8 +79,14 @@ async function scanJpg(){
    return canvas;
   };
   const recognize=async(canvas,lang)=>{
-   const imageData=canvas.toDataURL('image/png');
-   const r=await Tesseract.recognize(imageData,lang,{logger:m=>{if(m.status==='recognizing text')status.textContent='辨識中 '+Math.round((m.progress||0)*100)+'%'}});
+   const image=new Image();
+   const imageUrl=canvas.toDataURL('image/png');
+   await new Promise((resolve,reject)=>{
+    image.onload=resolve;
+    image.onerror=()=>reject(new Error('裁切後的圖片無法解碼，請確認 JPG 檔案完整。'));
+    image.src=imageUrl;
+   });
+   const r=await Tesseract.recognize(image,lang,{logger:m=>{if(m.status==='recognizing text')status.textContent='辨識 '+(lang==='eng'?'英文':'中文')+' 中 '+Math.round((m.progress||0)*100)+'%'}});
    return (r.data.lines||[]).map(l=>({text:(l.text||'').trim(),y:(l.bbox.y0+l.bbox.y1)/2})).filter(l=>l.text);
   };
   const extractEnglish=lines=>lines.map(line=>{
@@ -93,7 +99,8 @@ async function scanJpg(){
   const groups=[];
   for(const region of regions){
    const zhCanvas=crop(...region.zh),enCanvas=crop(...region.en);
-   const [zhRaw,enRaw]=await Promise.all([recognize(zhCanvas,'chi_tra'),recognize(enCanvas,'eng')]);
+   const zhRaw=await recognize(zhCanvas,'chi_tra');
+   const enRaw=await recognize(enCanvas,'eng');
    const zh=extractChinese(zhRaw),en=extractEnglish(enRaw),used=new Set();
    en.forEach(e=>{
     let best=-1,dist=Infinity;
