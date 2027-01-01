@@ -66,58 +66,48 @@ async function scanJpg(){
  btn.disabled=true;
  try{
   if(!window.Tesseract){status.textContent='正在載入辨識引擎……';await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';s.onload=resolve;s.onerror=()=>reject(new Error('辨識引擎載入失敗，請確認網路。'));document.head.appendChild(s)})}
-  status.textContent='正在依照原始表格欄位分成四區辨識……';
+  status.textContent='正在讀取 JPG 圖片……';
   const bitmap=await createImageBitmap(file),W=bitmap.width,H=bitmap.height;
-  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
-  const crop=async(x0,x1)=>{
+  const crop=(x0,x1)=>{
    const sx=Math.round(W*x0),sw=Math.round(W*(x1-x0));
+   const canvas=document.createElement('canvas');
    canvas.width=sw*3;canvas.height=H*3;
+   const ctx=canvas.getContext('2d');
    ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
    ctx.drawImage(bitmap,sx,0,sw,H,0,0,canvas.width,canvas.height);
-   return await createImageBitmap(canvas);
+   return canvas;
   };
-  const recognize=async(img,lang)=>{
-   const r=await Tesseract.recognize(img,lang,{logger:m=>{if(m.status==='recognizing text')status.textContent='分欄辨識中 '+Math.round((m.progress||0)*100)+'%'}});
-   return (r.data.lines||[]).map(l=>({text:(l.text||'').trim(),y:(l.bbox.y0+l.bbox.y1)/2,x:l.bbox.x0})).filter(l=>l.text);
+  const recognize=async(canvas,lang)=>{
+   const r=await Tesseract.recognize(canvas,lang,{logger:m=>{if(m.status==='recognizing text')status.textContent='辨識中 '+Math.round((m.progress||0)*100)+'%'}});
+   return (r.data.lines||[]).map(l=>({text:(l.text||'').trim(),y:(l.bbox.y0+l.bbox.y1)/2})).filter(l=>l.text);
   };
-  const extractEnglish=lines=>{
-   const out=[];
-   lines.forEach(line=>{
-    let s=line.text.replace(/[^A-Za-z'’ -]/g,' ').replace(/\s+/g,' ').trim();
-    // One printed vocabulary item per table row; retain common two-word entries.
-    const m=s.match(/[A-Za-z][A-Za-z'’]*(?:[ -]+[A-Za-z][A-Za-z'’]*)?/);
-    if(m){const en=m[0].trim();if(en.length>1)out.push({text:en,y:line.y})}
-   });
-   return out;
-  };
+  const extractEnglish=lines=>lines.map(line=>{
+   const s=line.text.replace(/[^A-Za-z'’ -]/g,' ').replace(/\s+/g,' ').trim();
+   const m=s.match(/[A-Za-z][A-Za-z'’]*(?:[ -]+[A-Za-z][A-Za-z'’]*)?/);
+   return m?{text:m[0].trim(),y:line.y}:null;
+  }).filter(x=>x&&x.text.length>1);
   const extractChinese=lines=>lines.map(l=>({text:l.text.replace(/[0-9０-９|]/g,'').replace(/\s/g,''),y:l.y})).filter(l=>/[\u3400-\u9fff]/.test(l.text));
-  // Coordinates are fractions of the complete page, matching the photographed worksheet:
-  // left Chinese .115-.29, left English .29-.47; right Chinese .57-.75, right English .75-.96.
-  const regions=[
-   {side:0,zh:[.115,.29],en:[.29,.47]},
-   {side:1,zh:[.57,.75],en:[.75,.96]}
-  ];
+  const regions=[{side:0,zh:[.115,.29],en:[.29,.47]},{side:1,zh:[.57,.75],en:[.75,.96]}];
   const groups=[];
   for(const region of regions){
-   const [zhImg,enImg]=await Promise.all([crop(...region.zh),crop(...region.en)]);
-   const [zhRaw,enRaw]=await Promise.all([recognize(zhImg,'chi_tra'),recognize(enImg,'eng')]);
-   const zh=extractChinese(zhRaw),en=extractEnglish(enRaw);
-   // Match translations to the nearest printed row by vertical position, not by OCR list index.
-   const used=new Set();
+   const zhCanvas=crop(...region.zh),enCanvas=crop(...region.en);
+   const [zhRaw,enRaw]=await Promise.all([recognize(zhCanvas,'chi_tra'),recognize(enCanvas,'eng')]);
+   const zh=extractChinese(zhRaw),en=extractEnglish(enRaw),used=new Set();
    en.forEach(e=>{
     let best=-1,dist=Infinity;
     zh.forEach((z,i)=>{const d=Math.abs(z.y-e.y);if(d<dist&&!used.has(i)){dist=d;best=i}});
-    let translation='';
-    if(best>=0&&dist<Math.max(48,H*3/40*.58)){translation=zh[best].text;used.add(best)}
+    const threshold=Math.max(42,H*3/40*.55);
+    const translation=best>=0&&dist<threshold?zh[best].text:'';
+    if(translation)used.add(best);
     groups.push({en:e.text,zh:translation,side:region.side,y:e.y});
    });
-   zhImg.close();enImg.close();
   }
   bitmap.close();
   groups.sort((a,b)=>a.y-b.y||a.side-b.side);
   scanRows=groups;
-  if(!scanRows.length)throw new Error('沒有讀取到英文欄。請確認整張表格都在照片內。');
-  status.textContent='辨識到 '+scanRows.length+' 筆英文候選字（你的表格預期約 80 筆）。請逐筆核對中文配對與英文拼字，再匯入。';
+  if(!scanRows.length)throw new Error('沒有讀取到英文欄，請確認照片清晰且完整。');
+  status.textContent='辨識到 '+scanRows.length+' 筆英文候選字（此頁預期 80 筆）。請核對後再匯入。';
   out.innerHTML=scanRows.map((r,i)=>'<div class="word" style="display:block"><small>第 '+(i+1)+' 筆（'+(r.side===0?'左欄':'右欄')+'）</small><label>中文（請核對）</label><input data-zh="'+i+'" value="'+esc(r.zh)+'" placeholder="請校對或輸入中文"><label>英文（請核對）</label><input data-en="'+i+'" value="'+esc(r.en)+'" placeholder="請校對英文"></div>').join('')+'<button class="primary" onclick="importScan()">確認校對並匯入單字庫</button>';
  }catch(e){console.error('JPG OCR error:',e);const detail=e&&(e.message||e.reason)?(e.message||e.reason):String(e);status.textContent='掃描失敗：'+detail+'（請截圖這行錯誤訊息給我）'}
  finally{btn.disabled=false}
