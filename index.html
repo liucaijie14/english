@@ -71,9 +71,14 @@ async function scanJpg(){
   bitmap=await createImageBitmap(file);
   const W=bitmap.width,H=bitmap.height;
   if(W<500||H<700)throw new Error('圖片解析度太低，請使用原始清晰 JPG。');
-  const rowCount=40,top=H*.047,bottom=H*.919,rowH=(bottom-top)/rowCount;
-  const cols=[{side:0,zh:[.108,.276],en:[.278,.451]},{side:1,zh:[.532,.722],en:[.723,.900]}];
-  const makeCell=(x0,x1,i,threshold=185)=>{
+  const rowCount=40;
+  // The photographed table is slightly tilted: calibrate each half independently.
+  const cols=[
+   {side:0,top:H*.0481,bottom:H*.9117,zh:[.108,.276],en:[.278,.451]},
+   {side:1,top:H*.0390,bottom:H*.9221,zh:[.545,.722],en:[.723,.900]}
+  ];
+  const makeCell=(x0,x1,i,threshold=185,top,bottom)=>{
+   const rowH=(bottom-top)/rowCount;
    const sx=Math.round(W*x0),sw=Math.round(W*(x1-x0)),sy=Math.round(top+i*rowH+rowH*.13),sh=Math.round(rowH*.74);
    const canvas=document.createElement('canvas');canvas.width=sw*5;canvas.height=sh*5;
    const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
@@ -92,7 +97,7 @@ async function scanJpg(){
   for(let i=0;i<rowCount;i++){
    for(const col of cols){
     status.textContent='正在辨識第 '+(i+1)+' / 40 列（'+(col.side===0?'左欄':'右欄')+'）……';
-    const [z,e]=await Promise.all([zhWorker.recognize(makeCell(...col.zh,i,180)),enWorker.recognize(makeCell(...col.en,i,155))]);
+    const [z,e]=await Promise.all([zhWorker.recognize(makeCell(...col.zh,i,180,col.top,col.bottom)),enWorker.recognize(makeCell(...col.en,i,150,col.top,col.bottom))]);
     scanRows.push({zh:cleanZh(z.data.text),en:cleanEn(e.data.text),side:col.side,row:i,zhConfidence:Math.round(z.data.confidence||0),enConfidence:Math.round(e.data.confidence||0)});
    }
   }
