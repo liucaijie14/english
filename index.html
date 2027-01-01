@@ -247,7 +247,7 @@ async function clearBackground(){
  await deleteMedia('background');if(bgUrl)URL.revokeObjectURL(bgUrl);bgUrl=null;document.body.style.backgroundImage='';document.body.classList.remove('custom-bg');document.getElementById('bgUpload').value='';document.getElementById('bgStatus').textContent='已恢復原本背景。';
 }
 // 將下方字串替換成 Google Cloud 新建立且已限制網站與 API 的金鑰。
-const YOUTUBE_API_KEY='AIzaSyDMKN3BfzqCCM8YvKBNzyQ4HT8HW3O1RiI';
+const YOUTUBE_API_KEY='AIzaSyAM5XPVg28fNMogcBWWpdYD1VrNV0k0fhw';
 async function searchYouTube(){
  const q=document.getElementById('youtubeSearch').value.trim(),out=document.getElementById('youtubeResults'),status=document.getElementById('musicStatus');
  if(!q){status.textContent='請先輸入歌名或歌手。';return}
