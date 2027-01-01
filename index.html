@@ -68,54 +68,46 @@ async function scanJpg(){
   if(!window.Tesseract){status.textContent='正在載入辨識引擎……';await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';s.onload=resolve;s.onerror=()=>reject(new Error('辨識引擎載入失敗，請確認網路。'));document.head.appendChild(s)})}
   status.textContent='正在讀取 JPG 圖片……';
   const bitmap=await createImageBitmap(file),W=bitmap.width,H=bitmap.height;
+  const regions=[
+   {side:0,zh:[.115,.29],en:[.29,.47]},
+   {side:1,zh:[.565,.75],en:[.75,.96]}
+  ];
+  const rowStart=.05,rowEnd=.96,rowCount=40;
   const crop=(x0,x1)=>{
-   const sx=Math.round(W*x0),sw=Math.round(W*(x1-x0));
-   const canvas=document.createElement('canvas');
-   canvas.width=sw*3;canvas.height=H*3;
-   const ctx=canvas.getContext('2d');
-   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+   const sx=Math.round(W*x0),sw=Math.round(W*(x1-x0)),sy=Math.round(H*rowStart),sh=Math.round(H*(rowEnd-rowStart));
+   const canvas=document.createElement('canvas');canvas.width=sw*3;canvas.height=sh*3;
+   const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
-   ctx.drawImage(bitmap,sx,0,sw,H,0,0,canvas.width,canvas.height);
+   ctx.drawImage(bitmap,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
    return canvas;
   };
-  const recognize=async(canvas,lang)=>{
-   const image=new Image();
-   const imageUrl=canvas.toDataURL('image/png');
-   await new Promise((resolve,reject)=>{
-    image.onload=resolve;
-    image.onerror=()=>reject(new Error('裁切後的圖片無法解碼，請確認 JPG 檔案完整。'));
-    image.src=imageUrl;
-   });
-   const r=await Tesseract.recognize(image,lang,{logger:m=>{if(m.status==='recognizing text')status.textContent='辨識 '+(lang==='eng'?'英文':'中文')+' 中 '+Math.round((m.progress||0)*100)+'%'}});
-   return (r.data.lines||[]).map(l=>({text:(l.text||'').trim(),y:(l.bbox.y0+l.bbox.y1)/2})).filter(l=>l.text);
+  const recognizeRows=async(canvas,lang)=>{
+   const img=new Image(),url=canvas.toDataURL('image/png');
+   await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('圖片解碼失敗，請重新另存 JPG 後再試。'));img.src=url});
+   const r=await Tesseract.recognize(img,lang,{logger:m=>{if(m.status==='recognizing text')status.textContent='正在辨識'+(lang==='eng'?'英文':'中文')+'：'+Math.round((m.progress||0)*100)+'%'}});
+   const rows=Array.from({length:rowCount},()=>[]);
+   const words=(r.data.words||[]).filter(w=>w.text&&w.bbox);
+   if(words.length){
+    words.forEach(w=>{const cy=(w.bbox.y0+w.bbox.y1)/2;const n=Math.max(0,Math.min(rowCount-1,Math.floor(cy/(canvas.height/rowCount))));rows[n].push({x:w.bbox.x0,text:w.text,confidence:w.confidence||0})});
+   }else{
+    (r.data.lines||[]).forEach(l=>{const cy=(l.bbox.y0+l.bbox.y1)/2;const n=Math.max(0,Math.min(rowCount-1,Math.floor(cy/(canvas.height/rowCount))));rows[n].push({x:l.bbox.x0,text:l.text,confidence:50})});
+   }
+   return rows.map(a=>a.sort((x,y)=>x.x-y.x));
   };
-  const extractEnglish=lines=>lines.map(line=>{
-   const s=line.text.replace(/[^A-Za-z'’ -]/g,' ').replace(/\s+/g,' ').trim();
-   const m=s.match(/[A-Za-z][A-Za-z'’]*(?:[ -]+[A-Za-z][A-Za-z'’]*)?/);
-   return m?{text:m[0].trim(),y:line.y}:null;
-  }).filter(x=>x&&x.text.length>1);
-  const extractChinese=lines=>lines.map(l=>({text:l.text.replace(/[0-9０-９|]/g,'').replace(/\s/g,''),y:l.y})).filter(l=>/[\u3400-\u9fff]/.test(l.text));
-  const regions=[{side:0,zh:[.115,.29],en:[.29,.47]},{side:1,zh:[.57,.75],en:[.75,.96]}];
-  const groups=[];
-  for(const region of regions){
-   const zhCanvas=crop(...region.zh),enCanvas=crop(...region.en);
-   const zhRaw=await recognize(zhCanvas,'chi_tra');
-   const enRaw=await recognize(enCanvas,'eng');
-   const zh=extractChinese(zhRaw),en=extractEnglish(enRaw),used=new Set();
-   en.forEach(e=>{
-    let best=-1,dist=Infinity;
-    zh.forEach((z,i)=>{const d=Math.abs(z.y-e.y);if(d<dist&&!used.has(i)){dist=d;best=i}});
-    const threshold=Math.max(42,H*3/40*.55);
-    const translation=best>=0&&dist<threshold?zh[best].text:'';
-    if(translation)used.add(best);
-    groups.push({en:e.text,zh:translation,side:region.side,y:e.y});
-   });
-  }
+  const cleanEnglish=parts=>parts.filter(p=>p.confidence>20).map(p=>p.text).join(' ').replace(/[^A-Za-z'’ -]/g,' ').replace(/\s+/g,' ').trim().replace(/^[^A-Za-z]+|[^A-Za-z]+$/g,'');
+  const cleanChinese=parts=>parts.map(p=>p.text).join('').replace(/[0-9０-９|丨]/g,'').replace(/[^\u3400-\u9fff]/g,'');
+  const leftZh=await recognizeRows(crop(...regions[0].zh),'chi_tra');
+  const leftEn=await recognizeRows(crop(...regions[0].en),'eng');
+  const rightZh=await recognizeRows(crop(...regions[1].zh),'chi_tra');
+  const rightEn=await recognizeRows(crop(...regions[1].en),'eng');
   bitmap.close();
-  groups.sort((a,b)=>a.y-b.y||a.side-b.side);
-  scanRows=groups;
-  if(!scanRows.length)throw new Error('沒有讀取到英文欄，請確認照片清晰且完整。');
-  status.textContent='辨識到 '+scanRows.length+' 筆英文候選字（此頁預期 80 筆）。請核對後再匯入。';
+  scanRows=[];
+  for(let i=0;i<rowCount;i++){
+   scanRows.push({en:cleanEnglish(leftEn[i]),zh:cleanChinese(leftZh[i]),side:0,row:i});
+   scanRows.push({en:cleanEnglish(rightEn[i]),zh:cleanChinese(rightZh[i]),side:1,row:i});
+  }
+  const found=scanRows.filter(r=>r.en).length;
+  status.textContent='已整理成 80 個欄位，目前辨識到 '+found+' 個英文單字。請逐筆檢查空白或錯字，再匯入。';
   out.innerHTML=scanRows.map((r,i)=>'<div class="word" style="display:block"><small>第 '+(i+1)+' 筆（'+(r.side===0?'左欄':'右欄')+'）</small><label>中文（請核對）</label><input data-zh="'+i+'" value="'+esc(r.zh)+'" placeholder="請校對或輸入中文"><label>英文（請核對）</label><input data-en="'+i+'" value="'+esc(r.en)+'" placeholder="請校對英文"></div>').join('')+'<button class="primary" onclick="importScan()">確認校對並匯入單字庫</button>';
  }catch(e){console.error('JPG OCR error:',e);const detail=e&&(e.message||e.reason)?(e.message||e.reason):String(e);status.textContent='掃描失敗：'+detail+'（請截圖這行錯誤訊息給我）'}
  finally{btn.disabled=false}
