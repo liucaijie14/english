@@ -58,6 +58,40 @@ body.custom-bg::before{content:"";position:fixed;inset:0;background:rgba(250,247
 <script>
 const KEY='myEnglishJournal_v1';
 let db=JSON.parse(localStorage.getItem(KEY)||'{"words":[],"records":[]}'),quiz={items:[],index:0,correct:0,group:0,answered:false};
+const alphabetExpansion=[
+['c','cake','蛋糕'],['c','camera','相機'],['c','careful','小心的'],['c','carry','攜帶'],['c','celebrate','慶祝'],['c','center','中心'],['c','change','改變'],['c','choose','選擇'],['c','city','城市'],['c','cloud','雲'],
+['d','dance','跳舞'],['d','danger','危險'],['d','decide','決定'],['d','deep','深的'],['d','delicious','美味的'],['d','different','不同的'],['d','difficult','困難的'],['d','discover','發現'],['d','doctor','醫生'],['d','dream','夢想'],
+['e','early','早的'],['e','earth','地球'],['e','easy','容易的'],['e','education','教育'],['e','effect','影響'],['e','effort','努力'],['e','either','任一個'],['e','energy','能量'],['e','enjoy','享受'],['e','environment','環境'],
+['f','face','臉'],['f','fact','事實'],['f','family','家庭'],['f','famous','有名的'],['f','favorite','最喜愛的'],['f','feel','感覺'],['f','festival','節日'],['f','field','田野；領域'],['f','finish','完成'],['f','future','未來'],
+['g','garden','花園'],['g','gentle','溫柔的'],['g','gift','禮物'],['g','glad','高興的'],['g','glass','玻璃；杯子'],['g','global','全球的'],['g','goal','目標'],['g','grade','年級；成績'],['g','grow','成長'],['g','guess','猜測'],
+['h','habit','習慣'],['h','happen','發生'],['h','healthy','健康的'],['h','heart','心臟；心'],['h','helpful','有幫助的'],['h','history','歷史'],['h','holiday','假日'],['h','honest','誠實的'],['h','hope','希望'],['h','however','然而'],
+['i','idea','想法'],['i','imagine','想像'],['i','important','重要的'],['i','improve','改善'],['i','include','包含'],['i','increase','增加'],['i','independent','獨立的'],['i','information','資訊'],['i','interest','興趣'],['i','invite','邀請'],
+['j','jacket','夾克'],['j','January','一月'],['j','jealous','嫉妒的'],['j','job','工作'],['j','join','加入'],['j','joke','笑話'],['j','journey','旅程'],['j','joy','喜悅'],['j','judge','判斷；法官'],['j','juice','果汁'],
+['k','keep','保持'],['k','key','鑰匙；關鍵'],['k','kick','踢'],['k','kid','小孩'],['k','kind','親切的；種類'],['k','king','國王'],['k','kitchen','廚房'],['k','knee','膝蓋'],['k','knife','刀子'],['k','knowledge','知識'],
+['l','language','語言'],['l','large','大的'],['l','laugh','笑'],['l','learn','學習'],['l','leave','離開'],['l','library','圖書館'],['l','life','生活'],['l','light','光；輕的'],['l','listen','聆聽'],['l','lovely','可愛的'],
+['m','machine','機器'],['m','magazine','雜誌'],['m','manage','管理'],['m','meaning','意思'],['m','memory','記憶'],['m','message','訊息'],['m','method','方法'],['m','minute','分鐘'],['m','modern','現代的'],['m','mountain','山'],
+['n','nature','自然'],['n','necessary','必要的'],['n','neighbor','鄰居'],['n','nervous','緊張的'],['n','notice','注意；通知'],['n','number','數字'],['n','nurse','護士'],['n','nutrition','營養'],['n','November','十一月'],['n','novel','小說'],
+['o','object','物品；目標'],['o','ocean','海洋'],['o','offer','提供'],['o','office','辦公室'],['o','often','經常'],['o','once','一次'],['o','opinion','意見'],['o','opportunity','機會'],['o','ordinary','普通的'],['o','outside','外面'],
+['p','page','頁'],['p','painting','畫作'],['p','patient','有耐心的；病人'],['p','peace','和平'],['p','perhaps','也許'],['p','planet','行星'],['p','plant','植物；種植'],['p','popular','受歡迎的'],['p','practice','練習'],['p','prepare','準備'],
+['q','quality','品質'],['q','quarter','四分之一；季度'],['q','queen','女王'],['q','question','問題'],['q','quick','快速的'],['q','quiet','安靜的'],['q','quite','相當'],['q','quiz','小考'],['q','quote','引用；引言'],['q','queue','隊伍'],
+['r','radio','收音機'],['r','rainbow','彩虹'],['r','reason','原因'],['r','receive','收到'],['r','recent','最近的'],['r','remember','記得'],['r','repair','修理'],['r','respect','尊重'],['r','result','結果'],['r','return','返回'],
+['s','safe','安全的'],['s','science','科學'],['s','season','季節'],['s','secret','秘密'],['s','share','分享'],['s','simple','簡單的'],['s','skill','技能'],['s','society','社會'],['s','special','特別的'],['s','success','成功'],
+['t','talent','才能'],['t','teacher','老師'],['t','temperature','溫度'],['t','thought','想法'],['t','through','穿過'],['t','together','一起'],['t','travel','旅行'],['t','trouble','麻煩'],['t','truth','真相'],['t','twice','兩次'],
+['u','umbrella','雨傘'],['u','unable','不能的'],['u','uncle','叔叔；舅舅'],['u','understand','了解'],['u','uniform','制服'],['u','unique','獨特的'],['u','universe','宇宙'],['u','university','大學'],['u','unless','除非'],['u','useful','有用的'],
+['v','vacation','假期'],['v','valuable','有價值的'],['v','variety','多樣性'],['v','vegetable','蔬菜'],['v','vehicle','交通工具'],['v','version','版本'],['v','victory','勝利'],['v','video','影片'],['v','village','村莊'],['v','visitor','訪客'],
+['w','wait','等待'],['w','weather','天氣'],['w','welcome','歡迎'],['w','western','西方的'],['w','whole','全部的'],['w','wonder','想知道；奇蹟'],['w','wonderful','精彩的'],['w','world','世界'],['w','worry','擔心'],['w','write','寫'],
+['x','x-ray','X光'],['x','xylophone','木琴'],['x','xenon','氙'],['x','xenial','好客的'],['x','xylem','木質部'],['x','xeric','乾旱的'],['x','xenophobia','排外心理'],['x','xeniality','好客'],['x','xerophyte','旱生植物'],['x','x-axis','X軸'],
+['y','yard','院子'],['y','yawn','打哈欠'],['y','yearly','每年的'],['y','yellow','黃色的'],['y','yesterday','昨天'],['y','yet','然而；尚未'],['y','yield','產生；屈服'],['y','young','年輕的'],['y','yourself','你自己'],['y','youth','青春；青年'],
+['z','zero','零'],['z','zebra','斑馬'],['z','zone','區域'],['z','zoo','動物園'],['z','zoom','快速移動；放大'],['z','zip','拉鍊'],['z','zinc','鋅'],['z','zombie','殭屍'],['z','zigzag','之字形'],['z','zeal','熱忱']
+];
+const expansionKey='myEnglishJournal_alphabet_expansion_v1';
+if(!localStorage.getItem(expansionKey)){
+ const existing=new Set(db.words.map(w=>String(w.en||'').trim().toLowerCase()));
+ let added=0;
+ alphabetExpansion.forEach(([,en,zh])=>{if(!existing.has(en.toLowerCase())){db.words.push({en,zh});existing.add(en.toLowerCase());added++}});
+ if(added)save();
+ localStorage.setItem(expansionKey,'done');
+}
 function save(){localStorage.setItem(KEY,JSON.stringify(db))}
 async function importBackupFile(){
  const input=document.getElementById('backupFile'),status=document.getElementById('backupStatus'),file=input.files&&input.files[0];
