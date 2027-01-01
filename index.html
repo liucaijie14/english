@@ -119,7 +119,7 @@ async function scanJpg(){
   if(!scanRows.length)throw new Error('沒有讀取到英文欄。請確認整張表格都在照片內。');
   status.textContent='辨識到 '+scanRows.length+' 筆英文候選字（你的表格預期約 80 筆）。請逐筆核對中文配對與英文拼字，再匯入。';
   out.innerHTML=scanRows.map((r,i)=>'<div class="word" style="display:block"><small>第 '+(i+1)+' 筆（'+(r.side===0?'左欄':'右欄')+'）</small><label>中文（請核對）</label><input data-zh="'+i+'" value="'+esc(r.zh)+'" placeholder="請校對或輸入中文"><label>英文（請核對）</label><input data-en="'+i+'" value="'+esc(r.en)+'" placeholder="請校對英文"></div>').join('')+'<button class="primary" onclick="importScan()">確認校對並匯入單字庫</button>';
- }catch(e){status.textContent='掃描失敗：'+(e&&e.message?e.message:'請換一張 JPG 再試。')}
+ }catch(e){console.error('JPG OCR error:',e);const detail=e&&(e.message||e.reason)?(e.message||e.reason):String(e);status.textContent='掃描失敗：'+detail+'（請截圖這行錯誤訊息給我）'}
  finally{btn.disabled=false}
 }
 function importScan(){
