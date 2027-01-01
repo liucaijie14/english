@@ -35,6 +35,7 @@ footer{text-align:center;color:var(--muted);font:12px Georgia,serif;padding:30px
 <section id="add" class="panel"><h1>Add new words</h1><p class="sub">每行輸入一個單字，格式：英文, 中文。也可以用 Tab 分隔。順序會照你的輸入保留。</p><div class="card"><textarea id="wordInput" placeholder="apple, 蘋果&#10;beautiful, 美麗的&#10;discover, 發現"></textarea><button class="primary" onclick="addWords()">加入單字庫</button><span id="addStatus" class="sub"></span></div></section>
 <section id="scan" class="panel"><h1>Scan your notes</h1><p class="sub">僅接受 JPG / JPEG。辨識文字可能受照片清晰度影響，請先逐筆校對，再匯入單字庫，避免錯字或亂碼。</p><div class="card"><input id="jpgFile" type="file" accept=".jpg,.jpeg,image/jpeg"><button class="primary" id="scanBtn" onclick="scanJpg()">開始掃描 JPG</button>
 <button type="button" onclick="importVerifiedPage1()">直接匯入原圖的 80 個印刷單字</button>
+<button type="button" onclick="importVerifiedPage2()">直接匯入原圖第 2 頁（81～160）</button>
 <p class="sub">這是依照你上傳的第 1 頁原圖逐筆整理的印刷單字，不使用 OCR，因此不會把鉛筆註記匯入。</p><p class="sub" id="scanStatus"></p><div id="scanResults"></div></div></section>
 <section id="records" class="panel"><h1>Your progress</h1><div class="grid"><div class="card"><div class="number" id="bestOverall">—</div><div class="label">最高成績</div></div><div class="card"><div class="number" id="testCount">0</div><div class="label">測驗次數</div></div></div><div id="recordList" class="card"></div></section>
 <section id="quiz" class="panel"><div class="quizbox card"><div class="sub" id="quizGroup"></div><div class="sub" id="quizProgress"></div><div class="qword" id="questionWord"></div><div class="choices" id="choices"></div><div class="status" id="answerStatus"></div><button id="nextBtn" class="primary" onclick="nextQuestion()" disabled>下一題 →</button><p><button onclick="showTab('home')">結束練習</button></p></div></section>
@@ -68,6 +69,23 @@ const verifiedPage1=[
 ["angel","天使"],["anger","憤怒"],["angry","生氣的"],["ankle","腳踝"],["animal","動物"],["another","另外的；另一個"],["answer","答覆"],["ant","螞蟻"],["any","任何"],["anyone","任何人"],
 ["anybody","任何人"],["anything","任何事情"],["anywhere","任何地方"],["apartment","公寓"],["apologize","道歉"],["appear","出現"],["apple","蘋果"],["appreciate","欣賞；感謝"],["April","四月"],["area","區域"]
 ];
+const verifiedPage2=[
+["argue","爭論"],["arm","胳膊"],["armchair","扶手椅"],["army","軍隊"],["around","在附近"],["arrange","安排"],["arrive","到達"],["art","藝術"],["artist","藝術家"],["as","同樣地"],
+["ask","詢問"],["asleep","睡著"],["assistant","助理"],["assume","假設"],["attack","攻擊"],["attention","注意"],["August","八月"],["aunt","伯母"],["autumn","秋天"],["fall","落下；跌倒"],
+["available","可利用"],["avoid","避免"],["away","離開"],["abandon","放棄"],["abdomen","腹部"],["ability","能力"],["aboard","船上"],["absence","缺席"],["absorb","吸收"],["accent","口音"],
+["access","接近；進入；存取"],["account","帳戶"],["accuse","指控；控告"],["achieve","實現"],["acid","酸"],["acquire","獲得"],["acre","英畝"],["actual","實際"],["adapt","適應"],["adjust","調整"],
+["admit","承認"],["adopt","採納；領養"],["advance","推進"],["adverb","副詞"],["affair","事"],["afford","負擔得起"],["agency","機構"],["agent","經紀人"],["airline","航線；航空公司"],["airmail","航空郵件"],
+["alcohol","酒精"],["alert","警報"],["alley","小巷"],["almond","杏仁"],["amateur","業餘"],["amount","量"],["analyze","分析"],["angle","角；角度"],["annoy","煩惱"],["annual","一年的"],
+["anxiety","焦慮"],["anxious","焦慮的"],["anyhow","無論如何"],["anytime","隨時；隨地"],["anyway","無論如何"],["apart","分開地"],["apology","道歉"],["appeal","上訴"],["apply","應用"],["approve","批准"],
+["apron","圍裙"],["arch","拱門"],["arise","出現"],["arouse","喚起"],["arrest","逮捕"],["arrival","到達"],["arrow","箭頭"],["article","文章"],["ashamed","慚愧"],["aside","在旁邊；旁白"]
+];
+function importVerifiedPage2(){
+ const existing=new Set(db.words.map(w=>w.en.trim().toLowerCase()));
+ const fresh=verifiedPage2.filter(([en])=>!existing.has(en.toLowerCase()));
+ fresh.forEach(([en,zh])=>db.words.push({en,zh}));
+ save();renderHome();renderLibrary();
+ document.getElementById('scanStatus').textContent='原圖第 2 頁（81～160）已整理完成：新增 '+fresh.length+' 個印刷單字。'+(80-fresh.length?'已有 '+(80-fresh.length)+' 個同名單字未重複加入。':'');
+}
 function importVerifiedPage1(){
  const existing=new Set(db.words.map(w=>w.en.trim().toLowerCase()));
  const fresh=verifiedPage1.filter(([en])=>!existing.has(en.toLowerCase()));
