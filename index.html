@@ -32,7 +32,7 @@ body.custom-bg::before{content:"";position:fixed;inset:0;background:rgba(250,247
 <body>
 <header><div><div class="logo">my english journal</div><div class="tag">LEARN · PRACTICE · REPEAT</div></div><span class="pill">VOCABULARY CLUB</span></header>
 <nav><button class="tab active" data-tab="home">首頁</button><button class="tab" data-tab="library">單詞庫</button><button class="tab" data-tab="groups" style="font-weight:700;border:2px solid #a66f68">分組</button><button class="tab" data-tab="add">新增單字</button><button class="tab" data-tab="scan">JPG 掃描</button><button class="tab" data-tab="records">測驗紀錄</button><button class="tab" data-tab="customize" id="customizeTab" style="display:inline-flex!important;visibility:visible!important;opacity:1!important;border:2px solid #a66f68;font-weight:700;white-space:nowrap">背景＆音樂</button></nav>
-<div class="music-dock" id="musicDock" hidden><span id="musicTitle">我的音樂</span><audio id="musicPlayer" controls></audio></div>
+<div class="music-dock" id="musicDock" hidden><span id="musicTitle">YouTube 音樂</span><div id="youtubePlayer" style="width:280px;max-width:100%;aspect-ratio:16/9;margin-top:6px"></div></div>
 <main>
 <section id="home" class="panel active"><h1>A little progress<br>every day.</h1>
 <div class="grid"><div class="card"><div class="number" id="totalWords">0</div><div class="label">WORDS IN LIBRARY</div></div><div class="card"><div class="number" id="totalGroups">0</div><div class="label">50-WORD GROUPS</div></div><div class="card"><div class="number" id="bestScore">—</div><div class="label">ALL-TIME BEST</div></div></div>
@@ -48,7 +48,7 @@ body.custom-bg::before{content:"";position:fixed;inset:0;background:rgba(250,247
 <button type="button" onclick="importVerifiedPage4()">匯入第 4 頁（241～320）</button>
 <button type="button" onclick="importVerifiedPage5()">匯入第 5 頁（321～400）</button>
 <p class="sub" id="scanStatus"></p><div id="scanResults"></div></div></section>
-<section id="customize" class="panel"><h1>Personal space</h1><div class="grid"><div class="card"><h2>更換頁面背景</h2><input id="bgUpload" type="file" accept="image/*"><button class="primary" onclick="saveBackground()">套用背景照片</button><button onclick="clearBackground()">恢復原本背景</button><p id="bgStatus" class="sub"></p></div><div class="card"><h2>我的音樂</h2><input id="musicUpload" type="file" accept="audio/*"><button class="primary" onclick="saveMusic()">上傳音樂</button><button onclick="clearMusic()">移除音樂</button><p id="musicStatus" class="sub"></p></div></div></section>
+<section id="customize" class="panel"><h1>Personal space</h1><div class="grid"><div class="card"><h2>更換頁面背景</h2><input id="bgUpload" type="file" accept="image/*"><button class="primary" onclick="saveBackground()">套用背景照片</button><button onclick="clearBackground()">恢復原本背景</button><p id="bgStatus" class="sub"></p></div><div class="card"><h2>YouTube 音樂</h2><input id="youtubeUrl" type="url" placeholder="貼上 YouTube 影片網址"><button class="primary" onclick="saveYouTube()">播放這首音樂</button><button onclick="clearYouTube()">移除音樂</button><p id="musicStatus" class="sub">貼上 YouTube 影片或 Shorts 網址，再按播放。</p></div></div></section>
 <section id="records" class="panel"><h1>Your progress</h1><div class="grid"><div class="card"><div class="number" id="bestOverall">—</div><div class="label">最高成績</div></div><div class="card"><div class="number" id="testCount">0</div><div class="label">測驗次數</div></div></div><div id="recordList" class="card"></div></section>
 <section id="quiz" class="panel"><div class="quizbox card"><div class="sub" id="quizGroup"></div><div class="sub" id="quizProgress"></div><div class="qword" id="questionWord"></div><div class="choices" id="choices"></div><div class="status" id="answerStatus"></div><button id="nextBtn" class="primary" onclick="nextQuestion()" disabled>下一題 →</button><p><button onclick="showTab('home')">結束練習</button></p></div></section>
 </main><footer>made with ♡ · keep learning at your own pace</footer>
@@ -232,7 +232,7 @@ function mediaDB(){return new Promise((resolve,reject)=>{const req=indexedDB.ope
 async function putMedia(key,value){const d=await mediaDB();return new Promise((resolve,reject)=>{const t=d.transaction(CUSTOM_STORE,'readwrite');t.objectStore(CUSTOM_STORE).put(value,key);t.oncomplete=()=>{d.close();resolve()};t.onerror=()=>{d.close();reject(t.error)}})}
 async function getMedia(key){const d=await mediaDB();return new Promise((resolve,reject)=>{const t=d.transaction(CUSTOM_STORE,'readonly'),r=t.objectStore(CUSTOM_STORE).get(key);r.onsuccess=()=>{d.close();resolve(r.result||null)};r.onerror=()=>{d.close();reject(r.error)}})}
 async function deleteMedia(key){const d=await mediaDB();return new Promise((resolve,reject)=>{const t=d.transaction(CUSTOM_STORE,'readwrite');t.objectStore(CUSTOM_STORE).delete(key);t.oncomplete=()=>{d.close();resolve()};t.onerror=()=>{d.close();reject(t.error)}})}
-let bgUrl=null,musicUrl=null;
+let bgUrl=null;
 async function saveBackground(){
  const file=document.getElementById('bgUpload').files[0],s=document.getElementById('bgStatus');
  if(!file){s.textContent='請先選擇照片。';return}
@@ -246,20 +246,34 @@ async function applyBackground(blob){
 async function clearBackground(){
  await deleteMedia('background');if(bgUrl)URL.revokeObjectURL(bgUrl);bgUrl=null;document.body.style.backgroundImage='';document.body.classList.remove('custom-bg');document.getElementById('bgUpload').value='';document.getElementById('bgStatus').textContent='已恢復原本背景。';
 }
-async function saveMusic(){
- const file=document.getElementById('musicUpload').files[0],s=document.getElementById('musicStatus');
- if(!file){s.textContent='請先選擇音樂檔案。';return}
- if(!file.type.startsWith('audio/')){s.textContent='請選擇音訊檔案。';return}
- try{await putMedia('music',file);await applyMusic(file);s.textContent='音樂已上傳。按播放鍵即可聆聽。'}catch(e){s.textContent='音樂儲存失敗，請改用較小的音訊檔。'}
+function getYouTubeId(raw){
+ try{
+  const u=new URL(raw);
+  if(u.hostname==='youtu.be')return u.pathname.slice(1).split('/')[0];
+  if(['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com'].includes(u.hostname)){
+   if(u.pathname==='/watch')return u.searchParams.get('v');
+   const m=u.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]{11})/);return m?m[1]:null;
+  }
+ }catch(e){}
+ return null;
 }
-async function applyMusic(blob){
- const player=document.getElementById('musicPlayer'),dock=document.getElementById('musicDock');
- if(musicUrl)URL.revokeObjectURL(musicUrl);
- musicUrl=URL.createObjectURL(blob);player.src=musicUrl;document.getElementById('musicTitle').textContent=blob.name||'我的音樂';dock.hidden=false;
+function saveYouTube(){
+ const raw=document.getElementById('youtubeUrl').value.trim(),id=getYouTubeId(raw),s=document.getElementById('musicStatus');
+ if(!id||!/^[\w-]{11}$/.test(id)){s.textContent='網址格式不正確，請貼上有效的 YouTube 影片網址。';return}
+ localStorage.setItem('myEnglishYouTubeId',id);
+ showYouTube(id);s.textContent='已加入 YouTube 播放器。請按播放器上的播放鍵開始聆聽。';
 }
-async function clearMusic(){
- await deleteMedia('music');const player=document.getElementById('musicPlayer');player.pause();player.removeAttribute('src');player.load();if(musicUrl)URL.revokeObjectURL(musicUrl);musicUrl=null;document.getElementById('musicDock').hidden=true;document.getElementById('musicUpload').value='';document.getElementById('musicStatus').textContent='已移除音樂。';
+function showYouTube(id){
+ document.getElementById('youtubePlayer').innerHTML='<iframe width="100%" height="100%" src="https://www.youtube-nocookie.com/embed/'+id+'" title="YouTube music player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen style="border:0;border-radius:10px"></iframe>';
+ document.getElementById('musicDock').hidden=false;
 }
-(async function restorePersonalMedia(){try{const [bg,music]=await Promise.all([getMedia('background'),getMedia('music')]);if(bg)await applyBackground(bg);if(music)await applyMusic(music)}catch(e){console.warn('Personal media restore failed',e)}})();
+function clearYouTube(){
+ localStorage.removeItem('myEnglishYouTubeId');
+ document.getElementById('youtubePlayer').innerHTML='';
+ document.getElementById('musicDock').hidden=true;
+ document.getElementById('youtubeUrl').value='';
+ document.getElementById('musicStatus').textContent='已移除 YouTube 音樂。';
+}
+(async function restorePersonalMedia(){try{const bg=await getMedia('background');if(bg)await applyBackground(bg);const yt=localStorage.getItem('myEnglishYouTubeId');if(yt)showYouTube(yt)}catch(e){console.warn('Personal media restore failed',e)}})();
 renderHome();renderRecords();
 </script></body></html>
