@@ -79,7 +79,8 @@ async function scanJpg(){
    return canvas;
   };
   const recognize=async(canvas,lang)=>{
-   const r=await Tesseract.recognize(canvas,lang,{logger:m=>{if(m.status==='recognizing text')status.textContent='辨識中 '+Math.round((m.progress||0)*100)+'%'}});
+   const imageData=canvas.toDataURL('image/png');
+   const r=await Tesseract.recognize(imageData,lang,{logger:m=>{if(m.status==='recognizing text')status.textContent='辨識中 '+Math.round((m.progress||0)*100)+'%'}});
    return (r.data.lines||[]).map(l=>({text:(l.text||'').trim(),y:(l.bbox.y0+l.bbox.y1)/2})).filter(l=>l.text);
   };
   const extractEnglish=lines=>lines.map(line=>{
