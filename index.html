@@ -71,8 +71,8 @@ async function scanJpg(){
   bitmap=await createImageBitmap(file);
   const W=bitmap.width,H=bitmap.height;
   if(W<500||H<700)throw new Error('圖片解析度太低，請使用原始清晰 JPG。');
-  const rowCount=40,top=H*.049,bottom=H*.95,rowH=(bottom-top)/rowCount;
-  const cols=[{side:0,zh:[.12,.285],en:[.30,.465]},{side:1,zh:[.57,.765],en:[.775,.94]}];
+  const rowCount=40,top=H*.048,bottom=H*.923,rowH=(bottom-top)/rowCount;
+  const cols=[{side:0,zh:[.112,.276],en:[.279,.449]},{side:1,zh:[.548,.722],en:[.726,.898]}];
   const makeCell=(x0,x1,i,threshold=185)=>{
    const sx=Math.round(W*x0),sw=Math.round(W*(x1-x0)),sy=Math.round(top+i*rowH+rowH*.13),sh=Math.round(rowH*.74);
    const canvas=document.createElement('canvas');canvas.width=sw*5;canvas.height=sh*5;
