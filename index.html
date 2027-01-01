@@ -21,6 +21,7 @@ textarea{min-height:150px;resize:vertical;line-height:1.8}.row{display:flex;gap:
 .quizbox{max-width:620px;margin:22px auto;text-align:center;padding:30px 22px}.qword{font:42px Georgia,serif;margin:28px 0}.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}.choices button{border-radius:13px;padding:15px}.status{min-height:25px;color:var(--accent);font-size:13px;margin:15px}
 .pill{display:inline-block;background:#f4e9e5;color:#8e625c;padding:6px 10px;border-radius:20px;font-size:11px}
 footer{text-align:center;color:var(--muted);font:12px Georgia,serif;padding:30px}
+.flashcard-wrap{margin:16px 0}.flashcard{min-height:190px;display:flex;align-items:center;justify-content:center;text-align:center;background:linear-gradient(145deg,#fff,#fbf2ed);border:1px solid var(--line);border-radius:18px;padding:28px;cursor:pointer;user-select:none;box-shadow:0 5px 18px #2925210a}.flashcard .flash-word{font:clamp(30px,7vw,46px) Georgia,serif;overflow-wrap:anywhere}.flashcard .flash-hint{font-size:12px;color:var(--muted);margin-top:14px}.flashcard.is-back{background:#f5eee8}.flashcard-actions{display:flex;gap:10px;justify-content:center;margin-top:12px}.flashcard-actions button{flex:0 1 160px}
 body.custom-bg{background-size:cover;background-position:center;background-attachment:fixed;background-repeat:no-repeat}
 body.custom-bg::before{content:"";position:fixed;inset:0;background:rgba(250,247,242,.76);z-index:-1;pointer-events:none}
 .music-dock{position:fixed;right:18px;bottom:16px;z-index:20;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:16px;padding:10px 14px;box-shadow:0 6px 24px #29252118;max-width:min(340px,calc(100vw - 36px));font-size:12px}
@@ -36,6 +37,7 @@ body.custom-bg::before{content:"";position:fixed;inset:0;background:rgba(250,247
 <main>
 <section id="home" class="panel active"><h1>A little progress<br>every day.</h1>
 <div class="grid"><div class="card"><div class="number" id="totalWords">0</div><div class="label">WORDS IN LIBRARY</div></div><div class="card"><div class="number" id="totalGroups">0</div><div class="label">50-WORD GROUPS</div></div><div class="card"><div class="number" id="bestScore">—</div><div class="label">ALL-TIME BEST</div></div></div>
+<div class="card flashcard-wrap"><h2>單詞卡 · Flashcards</h2><p class="sub">先看英文，點一下卡片翻面查看中文。</p><div id="homeFlashcard" class="flashcard" role="button" tabindex="0" onclick="flipHomeFlashcard()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();flipHomeFlashcard()}"><div><div id="flashcardWord" class="flash-word">加入單字後開始練習</div><div id="flashcardHint" class="flash-hint">點擊卡片翻面</div></div></div><div class="flashcard-actions"><button onclick="nextHomeFlashcard()">換一個單字 ↻</button></div></div>
 <div class="card"><h2>開始練習</h2><div class="row"><select id="homeGroup"></select><button class="primary" onclick="startQuiz()">開始測驗 ↗</button></div></div>
 <div class="card"><h2>資料備份與匯入</h2><p class="sub">把電腦匯出的 english-backup.json 匯入這台手機，還原單字與測驗紀錄。</p><input id="backupFile" type="file" accept=".json,application/json"><button class="primary" onclick="importBackupFile()">匯入備份資料</button><p id="backupStatus" class="sub">選擇備份檔後，按下匯入即可。</p></div>
 </section>
@@ -65,7 +67,7 @@ async function importBackupFile(){
   if(!parsed||!Array.isArray(parsed.words)||!Array.isArray(parsed.records))throw new Error('備份檔內容格式不正確。');
   if(!confirm('即將以備份檔取代這台手機目前的單字與測驗紀錄。確定匯入嗎？'))return;
   db={words:parsed.words,records:parsed.records};
-  save();renderHome();renderRecords();fillGroups();status.textContent='匯入成功！已還原 '+db.words.length+' 個單字及 '+db.records.length+' 筆測驗紀錄。';
+  save();renderHome();renderHomeFlashcard();renderRecords();fillGroups();status.textContent='匯入成功！已還原 '+db.words.length+' 個單字及 '+db.records.length+' 筆測驗紀錄。';
   input.value='';
  }catch(e){status.textContent='匯入失敗：'+(e.message||'請確認選擇的是 english-backup.json。')}
 }
@@ -75,6 +77,16 @@ function showTab(id){document.querySelectorAll('.panel').forEach(x=>x.classList.
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 function fillGroups(){['homeGroup','libraryGroup'].forEach(id=>{let s=document.getElementById(id),v=s.value;s.innerHTML='';if(!groups()){s.innerHTML='<option value="">尚無單字</option>';return}for(let i=0;i<groups();i++){let n=groupWords(i).length,o=document.createElement('option');o.value=i;o.textContent='第 '+(i+1)+' 組（'+n+' 個）';s.append(o)}if(v<groups())s.value=v})}
 function renderHome(){fillGroups();document.getElementById('totalWords').textContent=db.words.length;document.getElementById('totalGroups').textContent=groups();let b=db.records.length?Math.max(...db.records.map(r=>r.percent)):null;document.getElementById('bestScore').textContent=b===null?'—':b+'%'}
+let homeFlashcardIndex=-1,homeFlashcardBack=false;
+function renderHomeFlashcard(){
+ const wordEl=document.getElementById('flashcardWord'),hint=document.getElementById('flashcardHint'),card=document.getElementById('homeFlashcard');
+ if(!wordEl||!hint||!card)return;
+ if(!db.words.length){wordEl.textContent='加入單字後開始練習';hint.textContent='目前單字庫是空的';card.classList.remove('is-back');return}
+ if(homeFlashcardIndex<0||homeFlashcardIndex>=db.words.length)homeFlashcardIndex=Math.floor(Math.random()*db.words.length);
+ const w=db.words[homeFlashcardIndex];wordEl.textContent=homeFlashcardBack?w.zh:w.en;hint.textContent=homeFlashcardBack?'點擊卡片翻回英文':'點擊卡片翻面看中文';card.classList.toggle('is-back',homeFlashcardBack);
+}
+function flipHomeFlashcard(){if(!db.words.length)return;homeFlashcardBack=!homeFlashcardBack;renderHomeFlashcard()}
+function nextHomeFlashcard(){if(!db.words.length){renderHomeFlashcard();return}let n=homeFlashcardIndex;if(db.words.length>1)while(n===homeFlashcardIndex)n=Math.floor(Math.random()*db.words.length);homeFlashcardIndex=n;homeFlashcardBack=false;renderHomeFlashcard()}
 function renderGroups(){
  const el=document.getElementById('groupCards');
  if(!groups()){el.innerHTML='<div class="card"></div>';return}
