@@ -61,7 +61,8 @@ async function scanJpg(){
  const input=document.getElementById('jpgFile'),file=input.files&&input.files[0],status=document.getElementById('scanStatus'),out=document.getElementById('scanResults'),btn=document.getElementById('scanBtn');
  out.innerHTML='';
  if(!file){status.textContent='請先選擇 JPG 圖片。';return}
- if(!/\.jpe?g$/i.test(file.name)||!(file.type==='image/jpeg'||file.type==='')){status.textContent='格式錯誤：只接受 JPG / JPEG。';return}
+ const signature=new Uint8Array(await file.slice(0,3).arrayBuffer());
+ if(!/\.jpe?g$/i.test(file.name)||signature[0]!==255||signature[1]!==216||signature[2]!==255){status.textContent='格式錯誤：請選擇真正的 JPG / JPEG 圖片（檔案開頭需為 JPEG 格式）。';return}
  btn.disabled=true;status.textContent='正在載入中英文辨識引擎……';
  try{
   if(!window.Tesseract){await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';script.onload=resolve;script.onerror=()=>reject(new Error('無法載入辨識引擎，請確認網路連線。'));document.head.appendChild(script)})}
