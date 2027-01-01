@@ -61,46 +61,46 @@ async function scanJpg(){
  const input=document.getElementById('jpgFile'),file=input.files&&input.files[0],status=document.getElementById('scanStatus'),out=document.getElementById('scanResults'),btn=document.getElementById('scanBtn');
  out.innerHTML='';
  if(!file){status.textContent='請先選擇 JPG 圖片。';return}
- if(!/\\.jpe?g$/i.test(file.name)||file.type!=='image/jpeg'){status.textContent='格式錯誤：只接受 JPG / JPEG。';return}
- btn.disabled=true;status.textContent='正在準備中英文表格辨識引擎……';
+ if(!/\.jpe?g$/i.test(file.name)||!(file.type==='image/jpeg'||file.type==='')){status.textContent='格式錯誤：只接受 JPG / JPEG。';return}
+ btn.disabled=true;status.textContent='正在載入中英文辨識引擎……';
  try{
   if(!window.Tesseract){await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';script.onload=resolve;script.onerror=()=>reject(new Error('無法載入辨識引擎，請確認網路連線。'));document.head.appendChild(script)})}
-  status.textContent='正在辨識表格中的中文與英文，請稍候……';
-  const result=await Tesseract.recognize(file,'chi_tra+eng',{logger:m=>{if(m.status==='recognizing text')status.textContent='表格辨識中 '+Math.round((m.progress||0)*100)+'%'}});
-  const words=(result.data.words||[]).filter(w=>w.text&&w.bbox&&Number(w.confidence)>=25).map(w=>({text:w.text.trim(),x:(w.bbox.x0+w.bbox.x1)/2,y:(w.bbox.y0+w.bbox.y1)/2,h:w.bbox.y1-w.bbox.y0,confidence:Number(w.confidence)})).filter(w=>w.text);
-  if(!words.length)throw new Error('圖片中沒有辨識到文字。');
-  const avgH=words.reduce((a,w)=>a+w.h,0)/words.length;
-  words.sort((a,b)=>a.y-b.y);
-  const rows=[];
-  words.forEach(w=>{
-   let row=rows.find(r=>Math.abs(r.y-w.y)<=Math.max(8,avgH*.8));
-   if(!row){row={y:w.y,items:[]};rows.push(row)}
-   row.items.push(w);row.y=row.items.reduce((s,x)=>s+x.y,0)/row.items.length;
-  });
-  const width=result.data.imageWidth||Math.max(...words.map(w=>w.x))*2;
+  status.textContent='正在辨識表格，請稍候……';
+  const result=await Tesseract.recognize(file,'chi_tra+eng',{logger:m=>{if(m.status==='recognizing text')status.textContent='辨識中 '+Math.round((m.progress||0)*100)+'%'}});
+  const words=(result.data.words||[]).filter(w=>w.text&&w.bbox&&Number(w.confidence)>=15).map(w=>({text:w.text.trim(),x:(w.bbox.x0+w.bbox.x1)/2,y:(w.bbox.y0+w.bbox.y1)/2,h:w.bbox.y1-w.bbox.y0})).filter(w=>w.text);
   scanRows=[];
-  rows.sort((a,b)=>a.y-b.y).forEach(row=>{
-   [0,1].forEach(side=>{
-    const half=row.items.filter(w=>side===0?w.x<width*.5:w.x>=width*.5);
-    if(!half.length)return;
-    const local=half.map(w=>({...w,rel:(w.x-(side?width*.5:0))/(width*.5)}));
-    const enTokens=local.filter(w=>w.rel>=.53&&/[A-Za-z]/.test(w.text)).sort((a,b)=>a.x-b.x);
-    const zhTokens=local.filter(w=>w.rel>=.16&&w.rel<.57&&/[\\u3400-\\u9fff]/.test(w.text)).sort((a,b)=>a.x-b.x);
-    const en=enTokens.map(w=>w.text.replace(/[^A-Za-z'’-]/g,'')).filter(Boolean).join(' ').trim();
-    const zh=zhTokens.map(w=>w.text.replace(/[^\\u3400-\\u9fff、，,；;：:]/g,'')).filter(Boolean).join('').trim();
-    if(en&&/^[A-Za-z][A-Za-z'’-]*(?:\\s+[A-Za-z][A-Za-z'’-]*)*$/.test(en)&&!scanRows.some(r=>r.en.toLowerCase()===en.toLowerCase()))scanRows.push({en,zh});
+  const width=result.data.imageWidth||Math.max(...words.map(w=>w.x))*2;
+  const height=result.data.imageHeight||Math.max(...words.map(w=>w.y))*1.1;
+  const english=words.filter(w=>/[A-Za-z]/.test(w.text));
+  // The sheet has two repeated blocks: number, Chinese, English.
+  const buckets=[[],[]];
+  english.forEach(w=>buckets[w.x<width/2?0:1].push(w));
+  buckets.forEach((bucket,side)=>{
+   bucket.sort((a,b)=>a.y-b.y);
+   const lines=[];
+   bucket.forEach(w=>{
+    let line=lines.find(x=>Math.abs(x.y-w.y)<Math.max(12,w.h*.8));
+    if(!line){line={y:w.y,items:[]};lines.push(line)}
+    line.items.push(w);line.y=line.items.reduce((s,x)=>s+x.y,0)/line.items.length;
+   });
+   lines.sort((a,b)=>a.y-b.y).forEach(line=>{
+    const tokens=line.items.sort((a,b)=>a.x-b.x).map(w=>w.text.replace(/[^A-Za-z'’-]/g,'')).filter(Boolean);
+    if(!tokens.length)return;
+    const en=tokens.join(' ').trim();
+    if(!scanRows.some(x=>x.en.toLowerCase()===en.toLowerCase()))scanRows.push({en,zh:'',side,y:line.y});
    });
   });
-  if(!scanRows.length){
-   // Backup: extract English tokens from OCR lines, leaving translations for manual checking.
-   (result.data.lines||[]).forEach(line=>{
-    const match=(line.text||'').match(/[A-Za-z][A-Za-z'’-]*(?:\\s+[A-Za-z][A-Za-z'’-]*)?/g)||[];
-    match.forEach(en=>{en=en.trim();if(en&&!scanRows.some(r=>r.en.toLowerCase()===en.toLowerCase()))scanRows.push({en,zh:''})});
-   });
-  }
-  if(!scanRows.length)throw new Error('無法辨識英文欄位。請使用清晰、完整、正面拍攝的 JPG。');
-  status.textContent='已辨識 '+scanRows.length+' 筆候選單字。請核對英文及中文配對；辨識不確定的內容可以直接修改。';
-  out.innerHTML=scanRows.map((r,i)=>'<div class="word" style="display:block"><small>第 '+(i+1)+' 筆</small><label>中文</label><input data-zh="'+i+'" value="'+esc(r.zh)+'" placeholder="檢查或補上中文意思"><label>英文</label><input data-en="'+i+'" value="'+esc(r.en)+'"></div>').join('')+'<button class="primary" onclick="importScan()">確認校對並匯入單字庫</button>';
+  // Pair Chinese OCR words with the closest English row on the same half of the page.
+  const chinese=words.filter(w=>/[\u3400-\u9fff]/.test(w.text));
+  scanRows.forEach(row=>{
+   const sideWords=chinese.filter(w=>(w.x<width/2?0:1)===row.side);
+   const nearest=sideWords.filter(w=>Math.abs(w.y-row.y)<Math.max(18,height/45)).sort((a,b)=>Math.abs(a.y-row.y)-Math.abs(b.y-row.y)).slice(0,4);
+   row.zh=nearest.sort((a,b)=>a.x-b.x).map(w=>w.text.replace(/[^\u3400-\u9fff、，,；;：:]/g,'')).join('');
+  });
+  scanRows.sort((a,b)=>a.y-b.y || a.side-b.side);
+  if(!scanRows.length)throw new Error('沒有辨識到英文欄。請使用清晰、完整、正面拍攝的 JPG。');
+  status.textContent='找到 '+scanRows.length+' 個英文候選字。請核對每筆中文配對；有疑問的欄位可以手動修改。';
+  out.innerHTML=scanRows.map((r,i)=>'<div class="word" style="display:block"><small>第 '+(i+1)+' 筆</small><label>中文（請核對）</label><input data-zh="'+i+'" value="'+esc(r.zh)+'" placeholder="請填入中文意思"><label>英文</label><input data-en="'+i+'" value="'+esc(r.en)+'"></div>').join('')+'<button class="primary" onclick="importScan()">確認校對並匯入單字庫</button>';
  }catch(e){status.textContent='掃描失敗：'+(e&&e.message?e.message:'請換一張 JPG 再試。')}
  finally{btn.disabled=false}
 }
@@ -108,11 +108,11 @@ function importScan(){
  let added=0,skipped=0;
  scanRows.forEach((r,i)=>{
   const en=document.querySelector('[data-en="'+i+'"]').value.trim(),zh=document.querySelector('[data-zh="'+i+'"]').value.trim();
-  if(/^[A-Za-z][A-Za-z'’-]*(?:\\s+[A-Za-z][A-Za-z'’-]*)*$/.test(en)&&zh){db.words.push({en,zh});added++}else skipped++;
+  if(/^[A-Za-z][A-Za-z'’-]*(?:\s+[A-Za-z][A-Za-z'’-]*)*$/.test(en)&&zh){db.words.push({en,zh});added++}else skipped++;
  });
  if(!added){document.getElementById('scanStatus').textContent='尚未匯入：請至少校對一筆英文及中文意思。';return}
  save();renderHome();document.getElementById('scanResults').innerHTML='';document.getElementById('jpgFile').value='';
- document.getElementById('scanStatus').textContent='成功匯入 '+added+' 個單字'+(skipped?'；另有 '+skipped+' 筆未填完整，未匯入。':'')+'。已按照表格由上到下、先左欄再右欄的順序加入。';
+ document.getElementById('scanStatus').textContent='成功匯入 '+added+' 個單字'+(skipped?'；另有 '+skipped+' 筆資料未填完整，未匯入。':'')+'。請檢查單字庫順序。';
 }
 renderHome();renderRecords();
 </script></body></html>
