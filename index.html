@@ -36,6 +36,9 @@ footer{text-align:center;color:var(--muted);font:12px Georgia,serif;padding:30px
 <section id="scan" class="panel"><h1>Scan your notes</h1><p class="sub">僅接受 JPG / JPEG。辨識文字可能受照片清晰度影響，請先逐筆校對，再匯入單字庫，避免錯字或亂碼。</p><div class="card"><input id="jpgFile" type="file" accept=".jpg,.jpeg,image/jpeg"><button class="primary" id="scanBtn" onclick="scanJpg()">開始掃描 JPG</button>
 <button type="button" onclick="importVerifiedPage1()">直接匯入原圖的 80 個印刷單字</button>
 <button type="button" onclick="importVerifiedPage2()">直接匯入原圖第 2 頁（81～160）</button>
+<button type="button" onclick="importVerifiedPage3()">匯入第 3 頁（161～240）</button>
+<button type="button" onclick="importVerifiedPage4()">匯入第 4 頁（241～320）</button>
+<button type="button" onclick="importVerifiedPage5()">匯入第 5 頁（321～400）</button>
 <p class="sub">這是依照你上傳的第 1 頁原圖逐筆整理的印刷單字，不使用 OCR，因此不會把鉛筆註記匯入。</p><p class="sub" id="scanStatus"></p><div id="scanResults"></div></div></section>
 <section id="records" class="panel"><h1>Your progress</h1><div class="grid"><div class="card"><div class="number" id="bestOverall">—</div><div class="label">最高成績</div></div><div class="card"><div class="number" id="testCount">0</div><div class="label">測驗次數</div></div></div><div id="recordList" class="card"></div></section>
 <section id="quiz" class="panel"><div class="quizbox card"><div class="sub" id="quizGroup"></div><div class="sub" id="quizProgress"></div><div class="qword" id="questionWord"></div><div class="choices" id="choices"></div><div class="status" id="answerStatus"></div><button id="nextBtn" class="primary" onclick="nextQuestion()" disabled>下一題 →</button><p><button onclick="showTab('home')">結束練習</button></p></div></section>
@@ -79,6 +82,46 @@ const verifiedPage2=[
 ["anxiety","焦慮"],["anxious","焦慮的"],["anyhow","無論如何"],["anytime","隨時；隨地"],["anyway","無論如何"],["apart","分開地"],["apology","道歉"],["appeal","上訴"],["apply","應用"],["approve","批准"],
 ["apron","圍裙"],["arch","拱門"],["arise","出現"],["arouse","喚起"],["arrest","逮捕"],["arrival","到達"],["arrow","箭頭"],["article","文章"],["ashamed","慚愧"],["aside","在旁邊；旁白"]
 ];
+const verifiedPage3=[
+["aspect","方面"],["aspirin","阿斯匹靈"],["assist","協助"],["assure","保證"],["athlete","運動員"],["atom","原子"],["atomic","原子的"],["attempt","嘗試"],["attend","出席"],["attract","吸引"],
+["audio","音頻；聲音"],["author","作者"],["avenue","大街"],["average","平均"],["await","等待"],["awake","喚醒"],["awaken","喚醒；覺醒"],["award","獎"],["aware","察覺的；知道"],["awful","可怕的"],
+["awkward","尷尬"],["baby","嬰孩"],["babysitter","保姆"],["back","後面"],["backward","落後"],["bad","壞"],["badminton","羽毛球"],["bag","袋子"],["bake","烘烤"],["bakery","麵包店；烘烤食品"],
+["balcony","陽臺"],["ball","球"],["balloon","氣球"],["banana","香蕉"],["band","帶"],["bank","銀行"],["barbecue","烤肉"],["barber","理髮師"],["bark","吠聲"],["base","基地"],
+["baseball","棒球"],["basement","地下室"],["basic","基本"],["basket","籃子"],["basketball","籃球"],["bat","棒"],["bath","浴；浴缸"],["bathe","沐浴（動詞）"],["bathroom","衛生間"],["were","是（are 的過去式）"],
+["been","是（be 的過去分詞）"],["beach","海灘"],["bean","豆"],["bear","熊"],["beard","鬍子"],["beat","敲打"],["beautiful","美麗"],["beauty","美麗"],["because","因為"],["become","成為"],
+["bed","床"],["bedroom","臥室"],["bee","蜂"],["beef","牛肉"],["beer","啤酒"],["before","前面"],["begin","開始"],["beginner","初學者"],["beginning","開始（名詞）"],["behave","表現"],
+["behind","後面"],["believe","相信"],["bell","鐘；鈴；門鈴"],["belong","屬於"],["below","下面"],["belt","腰帶；傳送帶"],["bench","長凳"],["beside","在旁邊"],["besides","此外；而且"],["between","在之間"]
+];
+const verifiedPage4=[
+["beyond","外面"],["big","大"],["bill","帳單；票據"],["biology","生物學"],["bird","鳥"],["birthday","生日"],["bite","咬；啃"],["bitter","苦澀"],["black","黑色"],["blackboard","黑板"],
+["blame","責備"],["blank","空白"],["blanket","毯子"],["blind","窗簾"],["block","塊"],["blood","血液"],["blouse","短上衣"],["blow","吹動"],["blue","藍色"],["boat","小船"],
+["body","身體"],["boil","煮沸"],["bomb","炸彈"],["bone","骨頭"],["book","書"],["bookcase","書架"],["bookstore","書店"],["bored","使厭煩；煩擾"],["boring","乏味的"],["born","出生"],
+["borrow","借用"],["boss","上司"],["both","兩個"],["bother","麻煩"],["bottle","瓶"],["bottom","底部"],["bow","弓；弓狀物；弧形物"],["bowl","碗"],["bowling","保齡球"],["box","箱子"],
+["boy","男孩"],["branch","分支"],["brave","勇敢"],["bread","麵包"],["break","斷裂"],["breakfast","早餐"],["brick","磚"],["bridge","橋梁"],["bright","明亮"],["bring","帶來"],
+["broad","寬廣"],["broadcast","廣播"],["brother","兄弟"],["brown","褐色的；棕色的"],["brunch","早午餐"],["brush","刷子"],["bucket","桶"],["buffet","自助餐"],["bug","蟲子；故障；毛病"],["build","建築；造；建立"],
+["building","建築物；房屋"],["bun","小圓麵包"],["bundle","捆；卷；束；包裹"],["burger","漢堡；各種夾餡餅"],["burn","燒傷"],["burst","爆炸"],["bus","公共汽車"],["business","交易；商業"],["businessman","商人"],["busy","繁忙"],
+["but","但"],["butter","奶油；黃油"],["butterfly","蝴蝶"],["button","按鈕"],["buy","購買"],["bacon","燻肉；培根"],["badly","嚴重地；糟糕地"],["baggage","行李"],["bait","餌"],["balance","平衡"]
+];
+const verifiedPage5=[
+["bald","秃"],["ballet","芭蕾舞"],["bamboo","竹"],["bandage","繃帶"],["bang","砰"],["banker","銀行家"],["bare","裸"],["barely","僅僅"],["bargain","討價還價"],["barn","穀倉"],
+["barrel","桶"],["barrier","障礙物；路障"],["basics","基礎知識"],["basin","盆；盆地"],["basis","基礎；根據"],["battery","電池"],["battle","戰鬥"],["bead","珠子"],["beak","喙；鳥嘴"],["beam","樑；光束"],
+["beast","獸"],["beep","嗶嗶的聲"],["beetle","甲蟲"],["beggar","乞丐"],["being","存在"],["belief","信念"],["bend","使彎曲"],["beneath","在下；向下"],["berry","漿果"],["best","最好"],
+["better","更好"],["bingo","賓果"],["birth","出生"],["blade","刀片"],["bleed","流血"],["blend","混合"],["bless","保佑"],["blink","眨眼睛"],["bloody","血腥"],["bloom","花；開花"],
+["blush","臉紅"],["board","木板；板子"],["boast","自誇"],["bond","債券"],["bony","瘦削的"],["boot","靴"],["border","邊緣；邊境"],["bore","鑽孔"],["bounce","彈跳"],["brain","大腦"],
+["brake","剎車"],["brand","品牌；商標"],["brass","黃銅"],["breast","乳房"],["breath","呼吸；氣息"],["breed","品種"],["breeze","微風"],["bride","新娘"],["brief","簡要"],["broil","烤"],
+["broke","打破"],["brook","溪"],["broom","掃帚"],["brutal","殘酷"],["bubble","泡泡"],["budget","預算"],["bulb","燈泡"],["bull","公牛"],["bullet","子彈"],["bump","撞"],
+["bunch","束"],["burden","負擔"],["bury","埋葬"],["bush","灌木"],["buzz","蜂鳴器"],["cabbage","甘藍菜"],["cable","纜繩"],["cafeteria","自助餐館"],["cage","籠子"],["cake","蛋糕"]
+];
+function importVerifiedPage3(){importVerifiedBatch(verifiedPage3,161,240);}
+function importVerifiedPage4(){importVerifiedBatch(verifiedPage4,241,320);}
+function importVerifiedPage5(){importVerifiedBatch(verifiedPage5,321,400);}
+function importVerifiedBatch(rows,start,end){
+ const existing=new Set(db.words.map(w=>w.en.trim().toLowerCase()));
+ const fresh=rows.filter(([en])=>!existing.has(en.toLowerCase()));
+ fresh.forEach(([en,zh])=>db.words.push({en,zh}));
+ save();renderHome();renderLibrary();
+ document.getElementById('scanStatus').textContent='原圖單字 '+start+'～'+end+' 已整理：新增 '+fresh.length+' 個；重複略過 '+(rows.length-fresh.length)+' 個。';
+}
 function importVerifiedPage2(){
  const existing=new Set(db.words.map(w=>w.en.trim().toLowerCase()));
  const fresh=verifiedPage2.filter(([en])=>!existing.has(en.toLowerCase()));
