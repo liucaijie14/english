@@ -97,12 +97,16 @@ async function scanJpg(){
   for(let i=0;i<rowCount;i++){
    for(const col of cols){
     status.textContent='正在辨識第 '+(i+1)+' / 40 列（'+(col.side===0?'左欄':'右欄')+'）……';
-    const [z,e]=await Promise.all([zhWorker.recognize(makeCell(...col.zh,i,180,col.top,col.bottom)),enWorker.recognize(makeCell(...col.en,i,150,col.top,col.bottom))]);
+    const [z,e]=await Promise.all([
+     zhWorker.recognize(makeCell(...col.zh,i,180,col.top,col.bottom)),
+     // Keep only dark, printed strokes; light graphite annotations are intentionally suppressed.
+     enWorker.recognize(makeCell(...col.en,i,112,col.top,col.bottom))
+    ]);
     scanRows.push({zh:cleanZh(z.data.text),en:cleanEn(e.data.text),side:col.side,row:i,zhConfidence:Math.round(z.data.confidence||0),enConfidence:Math.round(e.data.confidence||0)});
    }
   }
   const found=scanRows.filter(r=>r.en).length;
-  status.textContent='逐格辨識完成：找到 '+found+' / 80 個英文欄位。請核對辨識結果後再匯入；手寫註記可能需要自行修正。';
+  status.textContent='逐格辨識完成：找到 '+found+' / 80 個英文欄位。英文欄已採較深色筆畫門檻，盡量排除淡鉛筆註記；請仍核對印刷單字後再匯入。';
   out.innerHTML=scanRows.map((r,i)=>'<div class="word" style="display:block"><small>編號 '+(r.row*2+(r.side===0?1:2))+' · '+(r.side===0?'左欄':'右欄')+' · 辨識信心：中 '+r.zhConfidence+'% / 英 '+r.enConfidence+'%</small><label>中文（請核對）</label><input data-zh="'+i+'" value="'+esc(r.zh)+'" placeholder="請校對或輸入中文"><label>英文（請核對）</label><input data-en="'+i+'" value="'+esc(r.en)+'" placeholder="請校對英文"></div>').join('')+'<button class="primary" onclick="importScan()">確認校對並匯入單字庫</button>';
  }catch(e){console.error('JPG OCR error:',e);const detail=e&&(e.message||e.reason)?(e.message||e.reason):String(e);status.textContent='掃描失敗：'+detail}
  finally{if(bitmap)bitmap.close();if(zhWorker)await zhWorker.terminate();if(enWorker)await enWorker.terminate();btn.disabled=false}
