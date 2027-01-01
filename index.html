@@ -31,7 +31,7 @@ body.custom-bg::before{content:"";position:fixed;inset:0;background:rgba(250,247
 </style></head>
 <body>
 <header><div><div class="logo">my english journal</div><div class="tag">LEARN · PRACTICE · REPEAT</div></div><span class="pill">VOCABULARY CLUB</span></header>
-<nav><button class="tab active" data-tab="home">首頁</button><button class="tab" data-tab="library">單詞庫</button><button class="tab" data-tab="groups" style="font-weight:700;border:2px solid #a66f68">分組</button><button class="tab" data-tab="add">新增單字</button><button class="tab" data-tab="scan">JPG 掃描</button><button class="tab" data-tab="records">測驗紀錄</button><button class="tab" data-tab="customize">個人佈置</button></nav>
+<nav><button class="tab active" data-tab="home">首頁</button><button class="tab" data-tab="library">單詞庫</button><button class="tab" data-tab="groups" style="font-weight:700;border:2px solid #a66f68">分組</button><button class="tab" data-tab="add">新增單字</button><button class="tab" data-tab="scan">JPG 掃描</button><button class="tab" data-tab="records">測驗紀錄</button><button class="tab" data-tab="customize" id="customizeTab" style="display:inline-flex!important;visibility:visible!important;opacity:1!important;border:2px solid #a66f68;font-weight:700;white-space:nowrap">背景＆音樂</button></nav>
 <div class="music-dock" id="musicDock" hidden><span id="musicTitle">我的音樂</span><audio id="musicPlayer" controls></audio></div>
 <main>
 <section id="home" class="panel active"><h1>A little progress<br>every day.</h1>
@@ -58,7 +58,7 @@ let db=JSON.parse(localStorage.getItem(KEY)||'{"words":[],"records":[]}'),quiz={
 function save(){localStorage.setItem(KEY,JSON.stringify(db))}
 function groups(){return Math.ceil(db.words.length/50)}
 function groupWords(g){return db.words.slice(g*50,(g+1)*50)}
-function showTab(id){document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===id));document.getElementById(id).classList.add('active');if(id==='home')renderHome();if(id==='library')renderLibrary();if(id==='groups')renderGroups();if(id==='records')renderRecords()}
+function showTab(id){document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===id));const panel=document.getElementById(id);if(!panel)return;panel.classList.add('active');if(id==='home')renderHome();if(id==='library')renderLibrary();if(id==='groups')renderGroups();if(id==='records')renderRecords();if(id==='customize'){document.getElementById('bgStatus').textContent='選擇照片後按「套用背景照片」。';document.getElementById('musicStatus').textContent='選擇音樂檔後按「上傳音樂」。'}}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 function fillGroups(){['homeGroup','libraryGroup'].forEach(id=>{let s=document.getElementById(id),v=s.value;s.innerHTML='';if(!groups()){s.innerHTML='<option value="">尚無單字</option>';return}for(let i=0;i<groups();i++){let n=groupWords(i).length,o=document.createElement('option');o.value=i;o.textContent='第 '+(i+1)+' 組（'+n+' 個）';s.append(o)}if(v<groups())s.value=v})}
 function renderHome(){fillGroups();document.getElementById('totalWords').textContent=db.words.length;document.getElementById('totalGroups').textContent=groups();let b=db.records.length?Math.max(...db.records.map(r=>r.percent)):null;document.getElementById('bestScore').textContent=b===null?'—':b+'%'}
