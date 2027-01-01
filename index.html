@@ -71,8 +71,8 @@ async function scanJpg(){
   bitmap=await createImageBitmap(file);
   const W=bitmap.width,H=bitmap.height;
   if(W<500||H<700)throw new Error('圖片解析度太低，請使用原始清晰 JPG。');
-  const rowCount=40,top=H*.048,bottom=H*.923,rowH=(bottom-top)/rowCount;
-  const cols=[{side:0,zh:[.112,.276],en:[.279,.449]},{side:1,zh:[.548,.722],en:[.726,.898]}];
+  const rowCount=40,top=H*.047,bottom=H*.919,rowH=(bottom-top)/rowCount;
+  const cols=[{side:0,zh:[.108,.276],en:[.278,.451]},{side:1,zh:[.532,.722],en:[.723,.900]}];
   const makeCell=(x0,x1,i,threshold=185)=>{
    const sx=Math.round(W*x0),sw=Math.round(W*(x1-x0)),sy=Math.round(top+i*rowH+rowH*.13),sh=Math.round(rowH*.74);
    const canvas=document.createElement('canvas');canvas.width=sw*5;canvas.height=sh*5;
@@ -84,21 +84,21 @@ async function scanJpg(){
   };
   status.textContent='正在載入繁體中文辨識模型……';
   zhWorker=await Tesseract.createWorker('chi_tra');enWorker=await Tesseract.createWorker('eng');
-  await zhWorker.setParameters({tessedit_pageseg_mode:'7'});
-  await enWorker.setParameters({tessedit_pageseg_mode:'7',preserve_interword_spaces:'1'});
+  await zhWorker.setParameters({tessedit_pageseg_mode:'7',user_defined_dpi:'300'});
+  await enWorker.setParameters({tessedit_pageseg_mode:'7',preserve_interword_spaces:'1',user_defined_dpi:'300',tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'-"});
   const cleanZh=s=>(s||'').replace(/[0-9０-９|丨]/g,'').replace(/[^\u3400-\u9fff]/g,'');
   const cleanEn=s=>(s||'').replace(/[^A-Za-z'’ -]/g,' ').replace(/\s+/g,' ').trim();
   scanRows=[];
   for(let i=0;i<rowCount;i++){
    for(const col of cols){
     status.textContent='正在辨識第 '+(i+1)+' / 40 列（'+(col.side===0?'左欄':'右欄')+'）……';
-    const [z,e]=await Promise.all([zhWorker.recognize(makeCell(...col.zh,i,180)),enWorker.recognize(makeCell(...col.en,i,150))]);
-    scanRows.push({zh:cleanZh(z.data.text),en:cleanEn(e.data.text),side:col.side,row:i});
+    const [z,e]=await Promise.all([zhWorker.recognize(makeCell(...col.zh,i,180)),enWorker.recognize(makeCell(...col.en,i,155))]);
+    scanRows.push({zh:cleanZh(z.data.text),en:cleanEn(e.data.text),side:col.side,row:i,zhConfidence:Math.round(z.data.confidence||0),enConfidence:Math.round(e.data.confidence||0)});
    }
   }
   const found=scanRows.filter(r=>r.en).length;
   status.textContent='逐格辨識完成：找到 '+found+' / 80 個英文欄位。請核對辨識結果後再匯入；手寫註記可能需要自行修正。';
-  out.innerHTML=scanRows.map((r,i)=>'<div class="word" style="display:block"><small>第 '+(i+1)+' 筆（'+(r.side===0?'左欄':'右欄')+'）</small><label>中文（請核對）</label><input data-zh="'+i+'" value="'+esc(r.zh)+'" placeholder="請校對或輸入中文"><label>英文（請核對）</label><input data-en="'+i+'" value="'+esc(r.en)+'" placeholder="請校對英文"></div>').join('')+'<button class="primary" onclick="importScan()">確認校對並匯入單字庫</button>';
+  out.innerHTML=scanRows.map((r,i)=>'<div class="word" style="display:block"><small>編號 '+(r.row*2+(r.side===0?1:2))+' · '+(r.side===0?'左欄':'右欄')+' · 辨識信心：中 '+r.zhConfidence+'% / 英 '+r.enConfidence+'%</small><label>中文（請核對）</label><input data-zh="'+i+'" value="'+esc(r.zh)+'" placeholder="請校對或輸入中文"><label>英文（請核對）</label><input data-en="'+i+'" value="'+esc(r.en)+'" placeholder="請校對英文"></div>').join('')+'<button class="primary" onclick="importScan()">確認校對並匯入單字庫</button>';
  }catch(e){console.error('JPG OCR error:',e);const detail=e&&(e.message||e.reason)?(e.message||e.reason):String(e);status.textContent='掃描失敗：'+detail}
  finally{if(bitmap)bitmap.close();if(zhWorker)await zhWorker.terminate();if(enWorker)await enWorker.terminate();btn.disabled=false}
 }
