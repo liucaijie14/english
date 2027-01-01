@@ -72,10 +72,10 @@ async function scanJpg(){
   const W=bitmap.width,H=bitmap.height;
   if(W<500||H<700)throw new Error('圖片解析度太低，請使用原始清晰 JPG。');
   const rowCount=40,top=H*.049,bottom=H*.95,rowH=(bottom-top)/rowCount;
-  const cols=[{side:0,zh:[.115,.288],en:[.288,.47]},{side:1,zh:[.56,.752],en:[.752,.94]}];
+  const cols=[{side:0,zh:[.12,.285],en:[.30,.465]},{side:1,zh:[.57,.765],en:[.775,.94]}];
   const makeCell=(x0,x1,i)=>{
    const sx=Math.round(W*x0),sw=Math.round(W*(x1-x0)),sy=Math.round(top+i*rowH+rowH*.13),sh=Math.round(rowH*.74);
-   const canvas=document.createElement('canvas');canvas.width=sw*6;canvas.height=sh*6;
+   const canvas=document.createElement('canvas');canvas.width=sw*5;canvas.height=sh*5;
    const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(bitmap,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
    const im=ctx.getImageData(0,0,canvas.width,canvas.height),d=im.data;
@@ -84,10 +84,10 @@ async function scanJpg(){
   };
   status.textContent='正在載入繁體中文辨識模型……';
   zhWorker=await Tesseract.createWorker('chi_tra');enWorker=await Tesseract.createWorker('eng');
-  await zhWorker.setParameters({tessedit_pageseg_mode:'8'});
-  await enWorker.setParameters({tessedit_pageseg_mode:'8',preserve_interword_spaces:'1',tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'-"});
+  await zhWorker.setParameters({tessedit_pageseg_mode:'7'});
+  await enWorker.setParameters({tessedit_pageseg_mode:'7',preserve_interword_spaces:'1'});
   const cleanZh=s=>(s||'').replace(/[0-9０-９|丨]/g,'').replace(/[^\u3400-\u9fff]/g,'');
-  const cleanEn=s=>(s||'').replace(/[^A-Za-z'’ -]/g,' ').replace(/\s+/g,' ').trim().replace(/\b([A-Z])\s+([a-z]{2,})\b/,'$1$2');
+  const cleanEn=s=>(s||'').replace(/[^A-Za-z'’ -]/g,' ').replace(/\s+/g,' ').trim();
   scanRows=[];
   for(let i=0;i<rowCount;i++){
    for(const col of cols){
