@@ -25,12 +25,13 @@ footer{text-align:center;color:var(--muted);font:12px Georgia,serif;padding:30px
 </style></head>
 <body>
 <header><div><div class="logo">my english journal</div><div class="tag">LEARN · PRACTICE · REPEAT</div></div><span class="pill">VOCABULARY CLUB</span></header>
-<nav><button class="tab active" data-tab="home">首頁</button><button class="tab" data-tab="library">單詞庫</button><button class="tab" data-tab="add">新增單字</button><button class="tab" data-tab="scan">JPG 掃描</button><button class="tab" data-tab="records">測驗紀錄</button></nav>
+<nav><button class="tab active" data-tab="home">首頁</button><button class="tab" data-tab="library">單詞庫</button><button class="tab" data-tab="groups">分組</button><button class="tab" data-tab="add">新增單字</button><button class="tab" data-tab="scan">JPG 掃描</button><button class="tab" data-tab="records">測驗紀錄</button></nav>
 <main>
 <section id="home" class="panel active"><h1>A little progress<br>every day.</h1><p class="sub">按照加入順序，每 50 個單字自動成為一組。不限時間，隨時重複練習。</p>
 <div class="grid"><div class="card"><div class="number" id="totalWords">0</div><div class="label">WORDS IN LIBRARY</div></div><div class="card"><div class="number" id="totalGroups">0</div><div class="label">50-WORD GROUPS</div></div><div class="card"><div class="number" id="bestScore">—</div><div class="label">ALL-TIME BEST</div></div></div>
 <div class="card"><h2>開始練習</h2><p class="sub">選擇一組單字開始測驗。每組最高成績會自動保存。</p><div class="row"><select id="homeGroup"></select><button class="primary" onclick="startQuiz()">開始測驗 ↗</button></div></div>
 </section>
+<section id="groups" class="panel"><h1>Word groups</h1><p class="sub">每 50 個單字為一組，依照加入順序排列。選擇一組即可查看單字或開始測驗。</p><div id="groupCards" class="grid"></div></section>
 <section id="library" class="panel"><h1>My vocabulary</h1><p class="sub">依照新增順序排列；每 50 個單字自動分組。</p><div class="row"><select id="libraryGroup" onchange="renderLibrary()"></select><input id="searchWord" placeholder="搜尋英文或中文…" oninput="renderLibrary()"></div><div id="wordList" class="wordlist"></div></section>
 <section id="add" class="panel"><h1>Add new words</h1><p class="sub">每行輸入一個單字，格式：英文, 中文。也可以用 Tab 分隔。順序會照你的輸入保留。</p><div class="card"><textarea id="wordInput" placeholder="apple, 蘋果&#10;beautiful, 美麗的&#10;discover, 發現"></textarea><button class="primary" onclick="addWords()">加入單字庫</button><span id="addStatus" class="sub"></span></div></section>
 <section id="scan" class="panel"><h1>Scan your notes</h1><p class="sub">僅接受 JPG / JPEG。辨識文字可能受照片清晰度影響，請先逐筆校對，再匯入單字庫，避免錯字或亂碼。</p><div class="card"><input id="jpgFile" type="file" accept=".jpg,.jpeg,image/jpeg"><button class="primary" id="scanBtn" onclick="scanJpg()">開始掃描 JPG</button>
@@ -49,10 +50,26 @@ let db=JSON.parse(localStorage.getItem(KEY)||'{"words":[],"records":[]}'),quiz={
 function save(){localStorage.setItem(KEY,JSON.stringify(db))}
 function groups(){return Math.ceil(db.words.length/50)}
 function groupWords(g){return db.words.slice(g*50,(g+1)*50)}
-function showTab(id){document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===id));document.getElementById(id).classList.add('active');if(id==='home')renderHome();if(id==='library')renderLibrary();if(id==='records')renderRecords()}
+function showTab(id){document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===id));document.getElementById(id).classList.add('active');if(id==='home')renderHome();if(id==='library')renderLibrary();if(id==='groups')renderGroups();if(id==='records')renderRecords()}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 function fillGroups(){['homeGroup','libraryGroup'].forEach(id=>{let s=document.getElementById(id),v=s.value;s.innerHTML='';if(!groups()){s.innerHTML='<option value="">尚無單字</option>';return}for(let i=0;i<groups();i++){let n=groupWords(i).length,o=document.createElement('option');o.value=i;o.textContent='第 '+(i+1)+' 組（'+n+' 個）';s.append(o)}if(v<groups())s.value=v})}
 function renderHome(){fillGroups();document.getElementById('totalWords').textContent=db.words.length;document.getElementById('totalGroups').textContent=groups();let b=db.records.length?Math.max(...db.records.map(r=>r.percent)):null;document.getElementById('bestScore').textContent=b===null?'—':b+'%'}
+function renderGroups(){
+ const el=document.getElementById('groupCards');
+ if(!groups()){el.innerHTML='<div class="card"><p class="sub">目前還沒有單字，先匯入或新增單字吧。</p></div>';return}
+ el.innerHTML=Array.from({length:groups()},(_,i)=>{
+  const words=groupWords(i),first=words[0]?.en||'',last=words[words.length-1]?.en||'';
+  return '<div class="card"><div class="number">0'+(i+1)+'</div><h2>第 '+(i+1)+' 組</h2><p class="sub">'+words.length+' 個單字<br>'+esc(first)+' ～ '+esc(last)+'</p><div class="row"><button onclick="viewGroup('+i+')">查看單字</button><button class="primary" onclick="startGroupQuiz('+i+')">開始測驗 ↗</button></div></div>';
+ }).join('');
+}
+function viewGroup(g){
+ document.getElementById('libraryGroup').value=String(g);
+ showTab('library');
+}
+function startGroupQuiz(g){
+ document.getElementById('homeGroup').value=String(g);
+ startQuiz();
+}
 function renderLibrary(){fillGroups();let g=Number(document.getElementById('libraryGroup').value||0),q=document.getElementById('searchWord').value.toLowerCase(),items=groupWords(g).map((w,i)=>({...w,n:g*50+i+1})).filter(w=>(w.en+' '+w.zh).toLowerCase().includes(q));document.getElementById('wordList').innerHTML=items.length?items.map(w=>'<div class="word"><span><b>'+esc(w.en)+'</b><br><small>'+esc(w.zh)+'</small></span><small>#'+w.n+'　<button onclick="removeWord('+ (w.n-1) +')">刪除</button></small></div>').join(''):'<p class="sub">這組還沒有單字。</p>'}
 function renderRecords(){let best=db.records.length?Math.max(...db.records.map(r=>r.percent)):null;document.getElementById('bestOverall').textContent=best===null?'—':best+'%';document.getElementById('testCount').textContent=db.records.length;document.getElementById('recordList').innerHTML=db.records.length?[...db.records].reverse().map(r=>'<div class="word"><span>第 '+(r.group+1)+' 組 · '+r.date+'</span><b>'+r.percent+'%（'+r.correct+'/'+r.total+'）</b></div>').join(''):'<p class="sub">完成第一次測驗後，紀錄會顯示在這裡。</p>'}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
