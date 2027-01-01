@@ -21,11 +21,18 @@ textarea{min-height:150px;resize:vertical;line-height:1.8}.row{display:flex;gap:
 .quizbox{max-width:620px;margin:22px auto;text-align:center;padding:30px 22px}.qword{font:42px Georgia,serif;margin:28px 0}.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}.choices button{border-radius:13px;padding:15px}.status{min-height:25px;color:var(--accent);font-size:13px;margin:15px}
 .pill{display:inline-block;background:#f4e9e5;color:#8e625c;padding:6px 10px;border-radius:20px;font-size:11px}
 footer{text-align:center;color:var(--muted);font:12px Georgia,serif;padding:30px}
+body.custom-bg{background-size:cover;background-position:center;background-attachment:fixed;background-repeat:no-repeat}
+body.custom-bg::before{content:"";position:fixed;inset:0;background:rgba(250,247,242,.76);z-index:-1;pointer-events:none}
+.music-dock{position:fixed;right:18px;bottom:16px;z-index:20;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:16px;padding:10px 14px;box-shadow:0 6px 24px #29252118;max-width:min(340px,calc(100vw - 36px));font-size:12px}
+.music-dock audio{display:block;width:100%;height:32px;margin-top:5px}
+.music-dock[hidden]{display:none}
+
 @media(max-width:560px){header{padding:20px 16px}main{padding:8px 16px 45px}nav{padding:12px 16px}.choices{grid-template-columns:1fr}.qword{font-size:34px}}
 </style></head>
 <body>
 <header><div><div class="logo">my english journal</div><div class="tag">LEARN · PRACTICE · REPEAT</div></div><span class="pill">VOCABULARY CLUB</span></header>
-<nav><button class="tab active" data-tab="home">首頁</button><button class="tab" data-tab="library">單詞庫</button><button class="tab" data-tab="groups" style="font-weight:700;border:2px solid #a66f68">分組</button><button class="tab" data-tab="add">新增單字</button><button class="tab" data-tab="scan">JPG 掃描</button><button class="tab" data-tab="records">測驗紀錄</button></nav>
+<nav><button class="tab active" data-tab="home">首頁</button><button class="tab" data-tab="library">單詞庫</button><button class="tab" data-tab="groups" style="font-weight:700;border:2px solid #a66f68">分組</button><button class="tab" data-tab="add">新增單字</button><button class="tab" data-tab="scan">JPG 掃描</button><button class="tab" data-tab="records">測驗紀錄</button><button class="tab" data-tab="customize">個人佈置</button></nav>
+<div class="music-dock" id="musicDock" hidden><span id="musicTitle">我的音樂</span><audio id="musicPlayer" controls></audio></div>
 <main>
 <section id="home" class="panel active"><h1>A little progress<br>every day.</h1>
 <div class="grid"><div class="card"><div class="number" id="totalWords">0</div><div class="label">WORDS IN LIBRARY</div></div><div class="card"><div class="number" id="totalGroups">0</div><div class="label">50-WORD GROUPS</div></div><div class="card"><div class="number" id="bestScore">—</div><div class="label">ALL-TIME BEST</div></div></div>
@@ -41,6 +48,7 @@ footer{text-align:center;color:var(--muted);font:12px Georgia,serif;padding:30px
 <button type="button" onclick="importVerifiedPage4()">匯入第 4 頁（241～320）</button>
 <button type="button" onclick="importVerifiedPage5()">匯入第 5 頁（321～400）</button>
 <p class="sub" id="scanStatus"></p><div id="scanResults"></div></div></section>
+<section id="customize" class="panel"><h1>Personal space</h1><div class="grid"><div class="card"><h2>更換頁面背景</h2><input id="bgUpload" type="file" accept="image/*"><button class="primary" onclick="saveBackground()">套用背景照片</button><button onclick="clearBackground()">恢復原本背景</button><p id="bgStatus" class="sub"></p></div><div class="card"><h2>我的音樂</h2><input id="musicUpload" type="file" accept="audio/*"><button class="primary" onclick="saveMusic()">上傳音樂</button><button onclick="clearMusic()">移除音樂</button><p id="musicStatus" class="sub"></p></div></div></section>
 <section id="records" class="panel"><h1>Your progress</h1><div class="grid"><div class="card"><div class="number" id="bestOverall">—</div><div class="label">最高成績</div></div><div class="card"><div class="number" id="testCount">0</div><div class="label">測驗次數</div></div></div><div id="recordList" class="card"></div></section>
 <section id="quiz" class="panel"><div class="quizbox card"><div class="sub" id="quizGroup"></div><div class="sub" id="quizProgress"></div><div class="qword" id="questionWord"></div><div class="choices" id="choices"></div><div class="status" id="answerStatus"></div><button id="nextBtn" class="primary" onclick="nextQuestion()" disabled>下一題 →</button><p><button onclick="showTab('home')">結束練習</button></p></div></section>
 </main><footer>made with ♡ · keep learning at your own pace</footer>
@@ -218,5 +226,40 @@ function importScan(){
  save();renderHome();document.getElementById('scanResults').innerHTML='';document.getElementById('jpgFile').value='';
  document.getElementById('scanStatus').textContent='成功匯入 '+added+' 個單字'+(skipped?'；另有 '+skipped+' 筆資料未填完整，未匯入。':'')+'。請檢查單字庫順序。';
 }
+
+const CUSTOM_DB='myEnglishJournalMedia',CUSTOM_STORE='media';
+function mediaDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(CUSTOM_DB,1);req.onupgradeneeded=()=>req.result.createObjectStore(CUSTOM_STORE);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
+async function putMedia(key,value){const d=await mediaDB();return new Promise((resolve,reject)=>{const t=d.transaction(CUSTOM_STORE,'readwrite');t.objectStore(CUSTOM_STORE).put(value,key);t.oncomplete=()=>{d.close();resolve()};t.onerror=()=>{d.close();reject(t.error)}})}
+async function getMedia(key){const d=await mediaDB();return new Promise((resolve,reject)=>{const t=d.transaction(CUSTOM_STORE,'readonly'),r=t.objectStore(CUSTOM_STORE).get(key);r.onsuccess=()=>{d.close();resolve(r.result||null)};r.onerror=()=>{d.close();reject(r.error)}})}
+async function deleteMedia(key){const d=await mediaDB();return new Promise((resolve,reject)=>{const t=d.transaction(CUSTOM_STORE,'readwrite');t.objectStore(CUSTOM_STORE).delete(key);t.oncomplete=()=>{d.close();resolve()};t.onerror=()=>{d.close();reject(t.error)}})}
+let bgUrl=null,musicUrl=null;
+async function saveBackground(){
+ const file=document.getElementById('bgUpload').files[0],s=document.getElementById('bgStatus');
+ if(!file){s.textContent='請先選擇照片。';return}
+ if(!file.type.startsWith('image/')){s.textContent='請選擇圖片檔案。';return}
+ try{await putMedia('background',file);await applyBackground(file);s.textContent='背景照片已套用，會保存在這台裝置的瀏覽器。'}catch(e){s.textContent='照片儲存失敗，請改用較小的圖片。'}
+}
+async function applyBackground(blob){
+ if(bgUrl)URL.revokeObjectURL(bgUrl);
+ bgUrl=URL.createObjectURL(blob);document.body.style.backgroundImage='url("'+bgUrl+'")';document.body.classList.add('custom-bg');
+}
+async function clearBackground(){
+ await deleteMedia('background');if(bgUrl)URL.revokeObjectURL(bgUrl);bgUrl=null;document.body.style.backgroundImage='';document.body.classList.remove('custom-bg');document.getElementById('bgUpload').value='';document.getElementById('bgStatus').textContent='已恢復原本背景。';
+}
+async function saveMusic(){
+ const file=document.getElementById('musicUpload').files[0],s=document.getElementById('musicStatus');
+ if(!file){s.textContent='請先選擇音樂檔案。';return}
+ if(!file.type.startsWith('audio/')){s.textContent='請選擇音訊檔案。';return}
+ try{await putMedia('music',file);await applyMusic(file);s.textContent='音樂已上傳。按播放鍵即可聆聽。'}catch(e){s.textContent='音樂儲存失敗，請改用較小的音訊檔。'}
+}
+async function applyMusic(blob){
+ const player=document.getElementById('musicPlayer'),dock=document.getElementById('musicDock');
+ if(musicUrl)URL.revokeObjectURL(musicUrl);
+ musicUrl=URL.createObjectURL(blob);player.src=musicUrl;document.getElementById('musicTitle').textContent=blob.name||'我的音樂';dock.hidden=false;
+}
+async function clearMusic(){
+ await deleteMedia('music');const player=document.getElementById('musicPlayer');player.pause();player.removeAttribute('src');player.load();if(musicUrl)URL.revokeObjectURL(musicUrl);musicUrl=null;document.getElementById('musicDock').hidden=true;document.getElementById('musicUpload').value='';document.getElementById('musicStatus').textContent='已移除音樂。';
+}
+(async function restorePersonalMedia(){try{const [bg,music]=await Promise.all([getMedia('background'),getMedia('music')]);if(bg)await applyBackground(bg);if(music)await applyMusic(music)}catch(e){console.warn('Personal media restore failed',e)}})();
 renderHome();renderRecords();
 </script></body></html>
