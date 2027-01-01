@@ -37,6 +37,7 @@ body.custom-bg::before{content:"";position:fixed;inset:0;background:rgba(250,247
 <section id="home" class="panel active"><h1>A little progress<br>every day.</h1>
 <div class="grid"><div class="card"><div class="number" id="totalWords">0</div><div class="label">WORDS IN LIBRARY</div></div><div class="card"><div class="number" id="totalGroups">0</div><div class="label">50-WORD GROUPS</div></div><div class="card"><div class="number" id="bestScore">—</div><div class="label">ALL-TIME BEST</div></div></div>
 <div class="card"><h2>開始練習</h2><div class="row"><select id="homeGroup"></select><button class="primary" onclick="startQuiz()">開始測驗 ↗</button></div></div>
+<div class="card"><h2>資料備份與匯入</h2><p class="sub">把電腦匯出的 english-backup.json 匯入這台手機，還原單字與測驗紀錄。</p><input id="backupFile" type="file" accept=".json,application/json"><button class="primary" onclick="importBackupFile()">匯入備份資料</button><p id="backupStatus" class="sub">選擇備份檔後，按下匯入即可。</p></div>
 </section>
 <section id="groups" class="panel"><h1>Word groups</h1><div id="groupCards" class="grid"></div></section>
 <section id="library" class="panel"><h1>My vocabulary</h1><div class="row"><select id="libraryGroup" onchange="renderLibrary()"></select><input id="searchWord" placeholder="搜尋英文或中文…" oninput="renderLibrary()"></div><div id="wordList" class="wordlist"></div></section>
@@ -56,6 +57,18 @@ body.custom-bg::before{content:"";position:fixed;inset:0;background:rgba(250,247
 const KEY='myEnglishJournal_v1';
 let db=JSON.parse(localStorage.getItem(KEY)||'{"words":[],"records":[]}'),quiz={items:[],index:0,correct:0,group:0,answered:false};
 function save(){localStorage.setItem(KEY,JSON.stringify(db))}
+async function importBackupFile(){
+ const input=document.getElementById('backupFile'),status=document.getElementById('backupStatus'),file=input.files&&input.files[0];
+ if(!file){status.textContent='請先選擇 english-backup.json。';return}
+ try{
+  const parsed=JSON.parse(await file.text());
+  if(!parsed||!Array.isArray(parsed.words)||!Array.isArray(parsed.records))throw new Error('備份檔內容格式不正確。');
+  if(!confirm('即將以備份檔取代這台手機目前的單字與測驗紀錄。確定匯入嗎？'))return;
+  db={words:parsed.words,records:parsed.records};
+  save();renderHome();renderRecords();fillGroups();status.textContent='匯入成功！已還原 '+db.words.length+' 個單字及 '+db.records.length+' 筆測驗紀錄。';
+  input.value='';
+ }catch(e){status.textContent='匯入失敗：'+(e.message||'請確認選擇的是 english-backup.json。')}
+}
 function groups(){return Math.ceil(db.words.length/50)}
 function groupWords(g){return db.words.slice(g*50,(g+1)*50)}
 function showTab(id){document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===id));const panel=document.getElementById(id);if(!panel)return;panel.classList.add('active');if(id==='home')renderHome();if(id==='library')renderLibrary();if(id==='groups')renderGroups();if(id==='records')renderRecords();if(id==='customize'){document.getElementById('bgStatus').textContent='選擇照片後按「套用背景照片」。'}}
