@@ -61,47 +61,44 @@ async function scanJpg(){
  const input=document.getElementById('jpgFile'),file=input.files&&input.files[0],status=document.getElementById('scanStatus'),out=document.getElementById('scanResults'),btn=document.getElementById('scanBtn');
  out.innerHTML='';
  if(!file){status.textContent='請先選擇 JPG 圖片。';return}
- const signature=new Uint8Array(await file.slice(0,3).arrayBuffer());
- if(!/\.jpe?g$/i.test(file.name)||signature[0]!==255||signature[1]!==216||signature[2]!==255){status.textContent='格式錯誤：請選擇真正的 JPG / JPEG 圖片（檔案開頭需為 JPEG 格式）。';return}
- btn.disabled=true;status.textContent='正在載入中英文辨識引擎……';
+ const sig=new Uint8Array(await file.slice(0,3).arrayBuffer());
+ if(!/\.jpe?g$/i.test(file.name)||sig[0]!==255||sig[1]!==216||sig[2]!==255){status.textContent='只接受 JPG / JPEG 圖片。';return}
+ btn.disabled=true;
  try{
-  if(!window.Tesseract){await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';script.onload=resolve;script.onerror=()=>reject(new Error('無法載入辨識引擎，請確認網路連線。'));document.head.appendChild(script)})}
-  status.textContent='正在辨識表格，請稍候……';
-  const result=await Tesseract.recognize(file,'chi_tra+eng',{logger:m=>{if(m.status==='recognizing text')status.textContent='辨識中 '+Math.round((m.progress||0)*100)+'%'}});
-  const words=(result.data.words||[]).filter(w=>w.text&&w.bbox&&Number(w.confidence)>=15).map(w=>({text:w.text.trim(),x:(w.bbox.x0+w.bbox.x1)/2,y:(w.bbox.y0+w.bbox.y1)/2,h:w.bbox.y1-w.bbox.y0})).filter(w=>w.text);
+  if(!window.Tesseract){status.textContent='正在載入辨識引擎……';await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';s.onload=resolve;s.onerror=()=>reject(new Error('辨識引擎載入失敗，請確認網路。'));document.head.appendChild(s)})}
+  status.textContent='正在放大圖片並分欄辨識……';
+  const bitmap=await createImageBitmap(file),W=bitmap.width,H=bitmap.height;
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+  const crop=async(x0,x1)=>{
+   const sx=Math.round(W*x0),sw=Math.round(W*(x1-x0));
+   canvas.width=sw*2;canvas.height=H*2;
+   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+   ctx.drawImage(bitmap,sx,0,sw,H,0,0,canvas.width,canvas.height);
+   return await createImageBitmap(canvas);
+  };
+  const read=async(img,lang)=>{
+   const r=await Tesseract.recognize(img,lang,{logger:m=>{if(m.status==='recognizing text')status.textContent='分欄辨識 '+Math.round((m.progress||0)*100)+'%'}});
+   return (r.data.lines||[]).map(l=>({text:(l.text||'').trim(),y:(l.bbox.y0+l.bbox.y1)/2})).filter(l=>l.text);
+  };
   scanRows=[];
-  const width=result.data.imageWidth||Math.max(...words.map(w=>w.x))*2;
-  const height=result.data.imageHeight||Math.max(...words.map(w=>w.y))*1.1;
-  const english=words.filter(w=>/[A-Za-z]/.test(w.text));
-  // The sheet has two repeated blocks: number, Chinese, English.
-  const buckets=[[],[]];
-  english.forEach(w=>buckets[w.x<width/2?0:1].push(w));
-  buckets.forEach((bucket,side)=>{
-   bucket.sort((a,b)=>a.y-b.y);
-   const lines=[];
-   bucket.forEach(w=>{
-    let line=lines.find(x=>Math.abs(x.y-w.y)<Math.max(12,w.h*.8));
-    if(!line){line={y:w.y,items:[]};lines.push(line)}
-    line.items.push(w);line.y=line.items.reduce((s,x)=>s+x.y,0)/line.items.length;
-   });
-   lines.sort((a,b)=>a.y-b.y).forEach(line=>{
-    const tokens=line.items.sort((a,b)=>a.x-b.x).map(w=>w.text.replace(/[^A-Za-z'’-]/g,'')).filter(Boolean);
-    if(!tokens.length)return;
-    const en=tokens.join(' ').trim();
-    if(!scanRows.some(x=>x.en.toLowerCase()===en.toLowerCase()))scanRows.push({en,zh:'',side,y:line.y});
-   });
-  });
-  // Pair Chinese OCR words with the closest English row on the same half of the page.
-  const chinese=words.filter(w=>/[\u3400-\u9fff]/.test(w.text));
-  scanRows.forEach(row=>{
-   const sideWords=chinese.filter(w=>(w.x<width/2?0:1)===row.side);
-   const nearest=sideWords.filter(w=>Math.abs(w.y-row.y)<Math.max(18,height/45)).sort((a,b)=>Math.abs(a.y-row.y)-Math.abs(b.y-row.y)).slice(0,4);
-   row.zh=nearest.sort((a,b)=>a.x-b.x).map(w=>w.text.replace(/[^\u3400-\u9fff、，,；;：:]/g,'')).join('');
-  });
-  scanRows.sort((a,b)=>a.y-b.y || a.side-b.side);
-  if(!scanRows.length)throw new Error('沒有辨識到英文欄。請使用清晰、完整、正面拍攝的 JPG。');
-  status.textContent='找到 '+scanRows.length+' 個英文候選字。請核對每筆中文配對；有疑問的欄位可以手動修改。';
-  out.innerHTML=scanRows.map((r,i)=>'<div class="word" style="display:block"><small>第 '+(i+1)+' 筆</small><label>中文（請核對）</label><input data-zh="'+i+'" value="'+esc(r.zh)+'" placeholder="請填入中文意思"><label>英文</label><input data-en="'+i+'" value="'+esc(r.en)+'"></div>').join('')+'<button class="primary" onclick="importScan()">確認校對並匯入單字庫</button>';
+  // Each half of the printed sheet repeats: number | Chinese | English.
+  for(const [half,xbase] of [[0,0],[1,.5]]){
+   const zhImg=await crop(xbase+.15,xbase+.59);
+   const enImg=await crop(xbase+.59,xbase+.995);
+   const [zhLines,enLines]=await Promise.all([read(zhImg,'chi_tra'),read(enImg,'eng')]);
+   const cleanZh=zhLines.map(x=>x.text.replace(/[0-9０-９|]/g,'').replace(/\s/g,'').trim()).filter(x=>/[\u3400-\u9fff]/.test(x));
+   const cleanEn=enLines.flatMap(x=>(x.text.match(/[A-Za-z][A-Za-z'’-]*(?:\s+[A-Za-z][A-Za-z'’-]*)?/g)||[]).map(t=>t.trim())).filter(x=>/[A-Za-z]/.test(x));
+   const count=Math.max(cleanZh.length,cleanEn.length);
+   for(let i=0;i<count;i++){
+    const en=cleanEn[i]||'',zh=cleanZh[i]||'';
+    if(en)scanRows.push({en,zh,half,y:i});
+   }
+   zhImg.close();enImg.close();
+  }
+  bitmap.close();
+  if(!scanRows.length)throw new Error('沒有讀取到英文單字。請使用清晰、完整、正面拍攝的 JPG。');
+  status.textContent='分欄辨識完成，共找到 '+scanRows.length+' 筆候選字。請逐筆核對；這種表格的 OCR 仍可能有錯，未校對前不要匯入。';
+  out.innerHTML=scanRows.map((r,i)=>'<div class="word" style="display:block"><small>第 '+(i+1)+' 筆（'+(r.half===0?'左欄':'右欄')+'）</small><label>中文（請核對）</label><input data-zh="'+i+'" value="'+esc(r.zh)+'" placeholder="請校對或輸入中文"><label>英文（請核對）</label><input data-en="'+i+'" value="'+esc(r.en)+'" placeholder="請校對英文"></div>').join('')+'<button class="primary" onclick="importScan()">確認校對並匯入單字庫</button>';
  }catch(e){status.textContent='掃描失敗：'+(e&&e.message?e.message:'請換一張 JPG 再試。')}
  finally{btn.disabled=false}
 }
