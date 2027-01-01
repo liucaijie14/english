@@ -267,27 +267,10 @@ async function searchYouTube(){
  finally{btn.disabled=false}
 }
 function playYouTubeResult(id){
-  if(!/^[A-Za-z0-9_-]{11}$/.test(id)) return;
-  localStorage.setItem('myEnglishYouTubeId',id);
-  showYouTube(id);
-  document.getElementById('musicTitle').textContent='YouTube 音樂';
-  document.getElementById('musicStatus').textContent='已載入播放器，請按播放鍵。';
-}
-  if(!/^[A-Za-z0-9_-]{11}$/.test(id)) return;
-  localStorage.setItem('myEnglishYouTubeId',id);
-  showYouTube(id);
-  document.getElementById('musicTitle').textContent='YouTube 音樂';
-  document.getElementById('musicStatus').textContent='已載入播放器，請按播放鍵。';
-}
-  if(!/^[A-Za-z0-9_-]{11}$/.test(id)) return;
-  localStorage.setItem('myEnglishYouTubeId',id);
-  showYouTube(id);
-  document.getElementById('musicTitle').textContent='YouTube 音樂';
-  document.getElementById('musicStatus').textContent='已載入播放器，請按播放鍵。';
-}
  if(!/^[A-Za-z0-9_-]{11}$/.test(id))return;
- localStorage.setItem('myEnglishYouTubeId',id);showYouTube(id);
- document.getElementById('musicTitle').textContent=title||'YouTube 音樂';
+ localStorage.setItem('myEnglishYouTubeId',id);
+ showYouTube(id);
+ document.getElementById('musicTitle').textContent='YouTube 音樂';
  document.getElementById('musicStatus').textContent='已載入播放器，請按播放鍵開始聆聽。';
 }
 function getYouTubeId(raw){
