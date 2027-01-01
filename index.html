@@ -48,7 +48,7 @@ body.custom-bg::before{content:"";position:fixed;inset:0;background:rgba(250,247
 <button type="button" onclick="importVerifiedPage4()">匯入第 4 頁（241～320）</button>
 <button type="button" onclick="importVerifiedPage5()">匯入第 5 頁（321～400）</button>
 <p class="sub" id="scanStatus"></p><div id="scanResults"></div></div></section>
-<section id="customize" class="panel"><h1>Personal space</h1><div class="grid"><div class="card"><h2>更換頁面背景</h2><input id="bgUpload" type="file" accept="image/*"><button class="primary" onclick="saveBackground()">套用背景照片</button><button onclick="clearBackground()">恢復原本背景</button><p id="bgStatus" class="sub"></p></div><div class="card"><h2>YouTube 音樂</h2><input id="youtubeUrl" type="url" placeholder="貼上 YouTube 影片網址"><button class="primary" onclick="saveYouTube()">播放這首音樂</button><button onclick="clearYouTube()">移除音樂</button><p id="musicStatus" class="sub">貼上 YouTube 影片或 Shorts 網址，再按播放。</p></div></div></section>
+<section id="customize" class="panel"><h1>Personal space</h1><div class="grid"><div class="card"><h2>更換頁面背景</h2><input id="bgUpload" type="file" accept="image/*"><button class="primary" onclick="saveBackground()">套用背景照片</button><button onclick="clearBackground()">恢復原本背景</button><p id="bgStatus" class="sub"></p></div><div class="card"><h2>YouTube 音樂搜尋</h2><input id="youtubeSearch" type="search" placeholder="搜尋歌名或歌手"><button class="primary" onclick="searchYouTube()">搜尋 YouTube</button><div id="youtubeResults" class="wordlist"></div><hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><h2>或貼上影片網址</h2><input id="youtubeUrl" type="url" placeholder="貼上 YouTube 影片網址"><button onclick="saveYouTube()">播放這首音樂</button><button onclick="clearYouTube()">移除音樂</button><p id="musicStatus" class="sub">搜尋歌曲後，選擇結果即可在右下角播放。</p></div></div></section>
 <section id="records" class="panel"><h1>Your progress</h1><div class="grid"><div class="card"><div class="number" id="bestOverall">—</div><div class="label">最高成績</div></div><div class="card"><div class="number" id="testCount">0</div><div class="label">測驗次數</div></div></div><div id="recordList" class="card"></div></section>
 <section id="quiz" class="panel"><div class="quizbox card"><div class="sub" id="quizGroup"></div><div class="sub" id="quizProgress"></div><div class="qword" id="questionWord"></div><div class="choices" id="choices"></div><div class="status" id="answerStatus"></div><button id="nextBtn" class="primary" onclick="nextQuestion()" disabled>下一題 →</button><p><button onclick="showTab('home')">結束練習</button></p></div></section>
 </main><footer>made with ♡ · keep learning at your own pace</footer>
@@ -58,7 +58,7 @@ let db=JSON.parse(localStorage.getItem(KEY)||'{"words":[],"records":[]}'),quiz={
 function save(){localStorage.setItem(KEY,JSON.stringify(db))}
 function groups(){return Math.ceil(db.words.length/50)}
 function groupWords(g){return db.words.slice(g*50,(g+1)*50)}
-function showTab(id){document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===id));const panel=document.getElementById(id);if(!panel)return;panel.classList.add('active');if(id==='home')renderHome();if(id==='library')renderLibrary();if(id==='groups')renderGroups();if(id==='records')renderRecords();if(id==='customize'){document.getElementById('bgStatus').textContent='選擇照片後按「套用背景照片」。';document.getElementById('musicStatus').textContent='選擇音樂檔後按「上傳音樂」。'}}
+function showTab(id){document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===id));const panel=document.getElementById(id);if(!panel)return;panel.classList.add('active');if(id==='home')renderHome();if(id==='library')renderLibrary();if(id==='groups')renderGroups();if(id==='records')renderRecords();if(id==='customize'){document.getElementById('bgStatus').textContent='選擇照片後按「套用背景照片」。'}}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 function fillGroups(){['homeGroup','libraryGroup'].forEach(id=>{let s=document.getElementById(id),v=s.value;s.innerHTML='';if(!groups()){s.innerHTML='<option value="">尚無單字</option>';return}for(let i=0;i<groups();i++){let n=groupWords(i).length,o=document.createElement('option');o.value=i;o.textContent='第 '+(i+1)+' 組（'+n+' 個）';s.append(o)}if(v<groups())s.value=v})}
 function renderHome(){fillGroups();document.getElementById('totalWords').textContent=db.words.length;document.getElementById('totalGroups').textContent=groups();let b=db.records.length?Math.max(...db.records.map(r=>r.percent)):null;document.getElementById('bestScore').textContent=b===null?'—':b+'%'}
@@ -246,6 +246,32 @@ async function applyBackground(blob){
 async function clearBackground(){
  await deleteMedia('background');if(bgUrl)URL.revokeObjectURL(bgUrl);bgUrl=null;document.body.style.backgroundImage='';document.body.classList.remove('custom-bg');document.getElementById('bgUpload').value='';document.getElementById('bgStatus').textContent='已恢復原本背景。';
 }
+// 將下方字串替換成 Google Cloud 新建立且已限制網站與 API 的金鑰。
+const YOUTUBE_API_KEY='請在這裡填入新的 YouTube API 金鑰';
+async function searchYouTube(){
+ const q=document.getElementById('youtubeSearch').value.trim(),out=document.getElementById('youtubeResults'),status=document.getElementById('musicStatus');
+ if(!q){status.textContent='請先輸入歌名或歌手。';return}
+ if(YOUTUBE_API_KEY==='請在這裡填入新的 YouTube API 金鑰'){status.textContent='還差最後一步：請先把新的 API 金鑰填入程式設定。';return}
+ const btn=document.querySelector('#customize button[onclick="searchYouTube()"]');btn.disabled=true;status.textContent='正在搜尋 YouTube……';out.innerHTML='';
+ try{
+  const url='https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=8&q='+encodeURIComponent(q)+'&key='+encodeURIComponent(YOUTUBE_API_KEY);
+  const response=await fetch(url),data=await response.json();
+  if(!response.ok)throw new Error(data.error?.message||'搜尋失敗，請檢查 API 金鑰與限制設定。');
+  if(!data.items?.length){status.textContent='找不到搜尋結果，請換個關鍵字。';return}
+  out.innerHTML=data.items.map(item=>{
+   const id=item.id.videoId,sn=item.snippet;
+   return '<div class="word" style="align-items:center"><img src="'+esc(sn.thumbnails?.default?.url||'')+'" alt="" style="width:120px;max-width:35%;border-radius:8px"><span style="flex:1"><b>'+esc(sn.title)+'</b><br><small>'+esc(sn.channelTitle)+'</small><br><button class="primary" onclick="playYouTubeResult(\''+esc(id)+'\',\''+esc(sn.title).replace(/\\\\/g,'')+'\')">播放</button></span></div>';
+  }).join('');
+  status.textContent='找到 '+data.items.length+' 部影片，點選「播放」即可聆聽。';
+ }catch(e){status.textContent='搜尋失敗：'+e.message}
+ finally{btn.disabled=false}
+}
+function playYouTubeResult(id,title){
+ if(!/^[\\w-]{11}$/.test(id))return;
+ localStorage.setItem('myEnglishYouTubeId',id);showYouTube(id);
+ document.getElementById('musicTitle').textContent=title||'YouTube 音樂';
+ document.getElementById('musicStatus').textContent='已載入播放器，請按播放鍵開始聆聽。';
+}
 function getYouTubeId(raw){
  try{
   const u=new URL(raw);
@@ -261,7 +287,7 @@ function saveYouTube(){
  const raw=document.getElementById('youtubeUrl').value.trim(),id=getYouTubeId(raw),s=document.getElementById('musicStatus');
  if(!id||!/^[\w-]{11}$/.test(id)){s.textContent='網址格式不正確，請貼上有效的 YouTube 影片網址。';return}
  localStorage.setItem('myEnglishYouTubeId',id);
- showYouTube(id);s.textContent='已加入 YouTube 播放器。請按播放器上的播放鍵開始聆聽。';
+ showYouTube(id);document.getElementById('musicTitle').textContent='YouTube 音樂';s.textContent='已加入 YouTube 播放器。請按播放器上的播放鍵開始聆聽。';
 }
 function showYouTube(id){
  document.getElementById('youtubePlayer').innerHTML='<iframe width="100%" height="100%" src="https://www.youtube-nocookie.com/embed/'+id+'" title="YouTube music player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen style="border:0;border-radius:10px"></iframe>';
